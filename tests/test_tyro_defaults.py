@@ -8,23 +8,23 @@ from mjlab.terrains import TerrainEntityCfg
 
 
 def test_tyro_defaults():
-  """Regression test for #677 due to incompatibilities between declared types and
-  default values of the env configs.
-  """
-  tyro.cli(
-    TrainConfig,
-    default=TrainConfig(
-      env=ManagerBasedRlEnvCfg(
-        decimation=5,
-        scene=SceneCfg(
-          terrain=TerrainEntityCfg(),
+    """Regression test for #677 due to incompatibilities between declared types and
+    default values of the env configs.
+    """
+    tyro.cli(
+        TrainConfig,
+        default=TrainConfig(
+            env=ManagerBasedRlEnvCfg(
+                decimation=5,
+                scene=SceneCfg(
+                    terrain=TerrainEntityCfg(),
+                ),
+            ),
+            agent=RslRlOnPolicyRunnerCfg(),
         ),
-      ),
-      agent=RslRlOnPolicyRunnerCfg(),
-    ),
-    config=(
-      tyro.conf.AvoidSubcommands,
-      tyro.conf.FlagConversionOff,
-    ),
-    args=[],
-  )
+        config=(
+            tyro.conf.AvoidSubcommands,
+            tyro.conf.FlagConversionOff,
+        ),
+        args=[],
+    )

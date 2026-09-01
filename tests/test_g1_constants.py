@@ -13,12 +13,12 @@ from mjlab.utils.string import resolve_expr
 
 @pytest.fixture(scope="module")
 def g1_entity() -> Entity:
-  return Entity(g1_constants.get_g1_robot_cfg())
+    return Entity(g1_constants.get_g1_robot_cfg())
 
 
 @pytest.fixture(scope="module")
 def g1_model(g1_entity: Entity) -> mujoco.MjModel:
-  return g1_entity.spec.compile()
+    return g1_entity.spec.compile()
 
 
 # fmt: off

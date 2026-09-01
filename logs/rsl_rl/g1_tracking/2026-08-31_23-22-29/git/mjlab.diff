@@ -1,0 +1,36 @@
+--- git commit ---
+c8c94b5e4f9dd4c7b37d6cd52e33cc19a0c2e1ca
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   src/mjlab/tasks/tracking/config/g1/rl_cfg.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	src/mjlab/managers/.command_manager.py.swp
+	src/mjlab/tasks/tracking/.tracking_env_cfg.py.swp
+	src/mjlab/tasks/tracking/config/g1/.__init__.py.swo
+	src/mjlab/tasks/tracking/config/g1/.env_cfgs.py.swo
+	src/mjlab/tasks/tracking/mdp/.commands.py.swp
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/src/mjlab/tasks/tracking/config/g1/rl_cfg.py b/src/mjlab/tasks/tracking/config/g1/rl_cfg.py
+index fd870f9..2b558f7 100644
+--- a/src/mjlab/tasks/tracking/config/g1/rl_cfg.py
++++ b/src/mjlab/tasks/tracking/config/g1/rl_cfg.py
+@@ -42,5 +42,5 @@ def unitree_g1_tracking_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+     experiment_name="g1_tracking",
+     save_interval=500,
+     num_steps_per_env=24,
+-    max_iterations=30_000,
++    max_iterations=2_000,
+   )

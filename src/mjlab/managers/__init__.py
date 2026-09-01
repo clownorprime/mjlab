@@ -10,7 +10,7 @@ from mjlab.managers.command_manager import NullCommandManager as NullCommandMana
 from mjlab.managers.curriculum_manager import CurriculumManager as CurriculumManager
 from mjlab.managers.curriculum_manager import CurriculumTermCfg as CurriculumTermCfg
 from mjlab.managers.curriculum_manager import (
-  NullCurriculumManager as NullCurriculumManager,
+    NullCurriculumManager as NullCurriculumManager,
 )
 from mjlab.managers.event_manager import EventManager as EventManager
 from mjlab.managers.event_manager import EventMode as EventMode
@@ -22,7 +22,7 @@ from mjlab.managers.metrics_manager import MetricsManager as MetricsManager
 from mjlab.managers.metrics_manager import MetricsTermCfg as MetricsTermCfg
 from mjlab.managers.metrics_manager import NullMetricsManager as NullMetricsManager
 from mjlab.managers.observation_manager import (
-  ObservationGroupCfg as ObservationGroupCfg,
+    ObservationGroupCfg as ObservationGroupCfg,
 )
 from mjlab.managers.observation_manager import ObservationManager as ObservationManager
 from mjlab.managers.observation_manager import ObservationTermCfg as ObservationTermCfg

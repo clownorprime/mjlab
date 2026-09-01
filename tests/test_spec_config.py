@@ -7,20 +7,20 @@ import mujoco
 import pytest
 
 from mjlab.utils.spec_config import (
-  CameraCfg,
-  CollisionCfg,
-  GeomCfg,
-  LightCfg,
-  MaterialCfg,
-  MeshCfg,
-  TextureCfg,
+    CameraCfg,
+    CollisionCfg,
+    GeomCfg,
+    LightCfg,
+    MaterialCfg,
+    MeshCfg,
+    TextureCfg,
 )
 
 
 @pytest.fixture
 def simple_robot_xml():
-  """Minimal robot XML for testing."""
-  return """
+    """Minimal robot XML for testing."""
+    return """
     <mujoco>
       <worldbody>
         <body name="base" pos="0 0 1">
@@ -45,173 +45,181 @@ def simple_robot_xml():
 
 @pytest.fixture
 def multi_geom_spec():
-  """Spec with multiple geoms for collision testing."""
-  spec = mujoco.MjSpec()
-  body = spec.worldbody.add_body(name="test_body")
-  body.add_geom(
-    name="left_foot1_collision", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.1, 0.1, 0.1]
-  )
-  body.add_geom(
-    name="right_foot3_collision", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.1, 0.1, 0.1]
-  )
-  body.add_geom(
-    name="arm_collision", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.1, 0.1, 0.1]
-  )
-  return spec
+    """Spec with multiple geoms for collision testing."""
+    spec = mujoco.MjSpec()
+    body = spec.worldbody.add_body(name="test_body")
+    body.add_geom(
+        name="left_foot1_collision",
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        size=[0.1, 0.1, 0.1],
+    )
+    body.add_geom(
+        name="right_foot3_collision",
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        size=[0.1, 0.1, 0.1],
+    )
+    body.add_geom(
+        name="arm_collision", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.1, 0.1, 0.1]
+    )
+    return spec
 
 
 def test_collision_basic_properties(multi_geom_spec):
-  """CollisionCfg should set basic collision properties."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=("arm_collision",), contype=2, conaffinity=3, condim=4, priority=1
-  )
-  collision_cfg.edit_spec(multi_geom_spec)
+    """CollisionCfg should set basic collision properties."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=("arm_collision",),
+        contype=2,
+        conaffinity=3,
+        condim=4,
+        priority=1,
+    )
+    collision_cfg.edit_spec(multi_geom_spec)
 
-  geom = multi_geom_spec.geom("arm_collision")
-  assert geom.contype == 2
-  assert geom.conaffinity == 3
-  assert geom.condim == 4
-  assert geom.priority == 1
+    geom = multi_geom_spec.geom("arm_collision")
+    assert geom.contype == 2
+    assert geom.conaffinity == 3
+    assert geom.condim == 4
+    assert geom.priority == 1
 
 
 def test_collision_regex_matching(multi_geom_spec):
-  """CollisionCfg should support regex pattern matching."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=(r"^(left|right)_foot\d_collision$",),
-    contype=1,
-    conaffinity=1,
-    condim=3,
-    priority=1,
-    friction=(0.6,),
-    disable_other_geoms=False,
-  )
-  collision_cfg.edit_spec(multi_geom_spec)
+    """CollisionCfg should support regex pattern matching."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=(r"^(left|right)_foot\d_collision$",),
+        contype=1,
+        conaffinity=1,
+        condim=3,
+        priority=1,
+        friction=(0.6,),
+        disable_other_geoms=False,
+    )
+    collision_cfg.edit_spec(multi_geom_spec)
 
-  left_foot = multi_geom_spec.geom("left_foot1_collision")
-  assert left_foot.condim == 3
-  assert left_foot.priority == 1
-  assert left_foot.friction[0] == 0.6
+    left_foot = multi_geom_spec.geom("left_foot1_collision")
+    assert left_foot.condim == 3
+    assert left_foot.priority == 1
+    assert left_foot.friction[0] == 0.6
 
-  right_foot = multi_geom_spec.geom("right_foot3_collision")
-  assert right_foot.condim == 3
+    right_foot = multi_geom_spec.geom("right_foot3_collision")
+    assert right_foot.condim == 3
 
-  arm = multi_geom_spec.geom("arm_collision")
-  assert arm.condim == 3  # Default unchanged.
+    arm = multi_geom_spec.geom("arm_collision")
+    assert arm.condim == 3  # Default unchanged.
 
 
 def test_collision_dict_field_resolution(multi_geom_spec):
-  """CollisionCfg should support dict-based field resolution."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=(r".*_foot\d_collision$", "arm_collision"),
-    contype=1,
-    conaffinity=1,
-    condim={r".*_foot\d_collision$": 3, "arm_collision": 1},
-    priority={r".*_foot\d_collision$": 2, "arm_collision": 0},
-  )
-  collision_cfg.edit_spec(multi_geom_spec)
+    """CollisionCfg should support dict-based field resolution."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=(r".*_foot\d_collision$", "arm_collision"),
+        contype=1,
+        conaffinity=1,
+        condim={r".*_foot\d_collision$": 3, "arm_collision": 1},
+        priority={r".*_foot\d_collision$": 2, "arm_collision": 0},
+    )
+    collision_cfg.edit_spec(multi_geom_spec)
 
-  left_foot = multi_geom_spec.geom("left_foot1_collision")
-  assert left_foot.condim == 3
-  assert left_foot.priority == 2
+    left_foot = multi_geom_spec.geom("left_foot1_collision")
+    assert left_foot.condim == 3
+    assert left_foot.priority == 2
 
-  arm = multi_geom_spec.geom("arm_collision")
-  assert arm.condim == 1
-  assert arm.priority == 0
+    arm = multi_geom_spec.geom("arm_collision")
+    assert arm.condim == 1
+    assert arm.priority == 0
 
 
 def test_collision_margin_gap_solmix(multi_geom_spec):
-  """CollisionCfg should set margin, gap, and solmix on matched geoms."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=("arm_collision",),
-    contype=1,
-    conaffinity=1,
-    condim=3,
-    priority=0,
-    margin=0.01,
-    gap=0.005,
-    solmix=0.5,
-    disable_other_geoms=False,
-  )
-  collision_cfg.edit_spec(multi_geom_spec)
+    """CollisionCfg should set margin, gap, and solmix on matched geoms."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=("arm_collision",),
+        contype=1,
+        conaffinity=1,
+        condim=3,
+        priority=0,
+        margin=0.01,
+        gap=0.005,
+        solmix=0.5,
+        disable_other_geoms=False,
+    )
+    collision_cfg.edit_spec(multi_geom_spec)
 
-  geom = multi_geom_spec.geom("arm_collision")
-  assert geom.margin == pytest.approx(0.01)
-  assert geom.gap == pytest.approx(0.005)
-  assert geom.solmix == pytest.approx(0.5)
+    geom = multi_geom_spec.geom("arm_collision")
+    assert geom.margin == pytest.approx(0.01)
+    assert geom.gap == pytest.approx(0.005)
+    assert geom.solmix == pytest.approx(0.5)
 
 
 def test_collision_margin_gap_solmix_dict(multi_geom_spec):
-  """CollisionCfg should support dict-based margin, gap, solmix overrides."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=(r".*_foot\d_collision$", "arm_collision"),
-    contype=1,
-    conaffinity=1,
-    condim=3,
-    priority=0,
-    margin={r".*_foot\d_collision$": 0.02, "arm_collision": 0.01},
-    gap={r".*_foot\d_collision$": 0.01, "arm_collision": 0.0},
-    solmix={r".*_foot\d_collision$": 0.8, "arm_collision": 0.2},
-    disable_other_geoms=False,
-  )
-  collision_cfg.edit_spec(multi_geom_spec)
+    """CollisionCfg should support dict-based margin, gap, solmix overrides."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=(r".*_foot\d_collision$", "arm_collision"),
+        contype=1,
+        conaffinity=1,
+        condim=3,
+        priority=0,
+        margin={r".*_foot\d_collision$": 0.02, "arm_collision": 0.01},
+        gap={r".*_foot\d_collision$": 0.01, "arm_collision": 0.0},
+        solmix={r".*_foot\d_collision$": 0.8, "arm_collision": 0.2},
+        disable_other_geoms=False,
+    )
+    collision_cfg.edit_spec(multi_geom_spec)
 
-  left_foot = multi_geom_spec.geom("left_foot1_collision")
-  assert left_foot.margin == pytest.approx(0.02)
-  assert left_foot.gap == pytest.approx(0.01)
-  assert left_foot.solmix == pytest.approx(0.8)
+    left_foot = multi_geom_spec.geom("left_foot1_collision")
+    assert left_foot.margin == pytest.approx(0.02)
+    assert left_foot.gap == pytest.approx(0.01)
+    assert left_foot.solmix == pytest.approx(0.8)
 
-  arm = multi_geom_spec.geom("arm_collision")
-  assert arm.margin == pytest.approx(0.01)
-  assert arm.solmix == pytest.approx(0.2)
+    arm = multi_geom_spec.geom("arm_collision")
+    assert arm.margin == pytest.approx(0.01)
+    assert arm.solmix == pytest.approx(0.2)
 
 
 def test_collision_structural_dict_requires_coverage(multi_geom_spec):
-  """Dict-valued structural fields must cover every matched geom."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=(".*_collision",),
-    contype=1,
-    conaffinity=1,
-    condim={r".*_foot\d_collision$": 3},  # Does not cover arm_collision.
-    priority=0,
-  )
-  with pytest.raises(ValueError, match="condim dict does not match geom"):
-    collision_cfg.edit_spec(multi_geom_spec)
+    """Dict-valued structural fields must cover every matched geom."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=(".*_collision",),
+        contype=1,
+        conaffinity=1,
+        condim={r".*_foot\d_collision$": 3},  # Does not cover arm_collision.
+        priority=0,
+    )
+    with pytest.raises(ValueError, match="condim dict does not match geom"):
+        collision_cfg.edit_spec(multi_geom_spec)
 
 
 def test_collision_structural_fields_are_required():
-  """Structural fields cannot be None."""
-  cfg = CollisionCfg(
-    geom_names_expr=(".*",),
-    contype=1,
-    conaffinity=1,
-    condim=cast(int, None),
-    priority=0,
-  )
-  with pytest.raises(ValueError, match="condim is required"):
-    cfg.validate()
+    """Structural fields cannot be None."""
+    cfg = CollisionCfg(
+        geom_names_expr=(".*",),
+        contype=1,
+        conaffinity=1,
+        condim=cast(int, None),
+        priority=0,
+    )
+    with pytest.raises(ValueError, match="condim is required"):
+        cfg.validate()
 
 
 def test_collision_disable_other_geoms(multi_geom_spec):
-  """CollisionCfg should disable non-matching geoms when requested."""
-  collision_cfg = CollisionCfg(
-    geom_names_expr=("left_foot1_collision",),
-    contype=2,
-    conaffinity=1,
-    condim=3,
-    priority=0,
-    disable_other_geoms=True,
-  )
-  collision_cfg.edit_spec(multi_geom_spec)
+    """CollisionCfg should disable non-matching geoms when requested."""
+    collision_cfg = CollisionCfg(
+        geom_names_expr=("left_foot1_collision",),
+        contype=2,
+        conaffinity=1,
+        condim=3,
+        priority=0,
+        disable_other_geoms=True,
+    )
+    collision_cfg.edit_spec(multi_geom_spec)
 
-  left_foot = multi_geom_spec.geom("left_foot1_collision")
-  assert left_foot.contype == 2
+    left_foot = multi_geom_spec.geom("left_foot1_collision")
+    assert left_foot.contype == 2
 
-  right_foot = multi_geom_spec.geom("right_foot3_collision")
-  assert right_foot.contype == 0
-  assert right_foot.conaffinity == 0
+    right_foot = multi_geom_spec.geom("right_foot3_collision")
+    assert right_foot.contype == 0
+    assert right_foot.conaffinity == 0
 
-  arm = multi_geom_spec.geom("arm_collision")
-  assert arm.contype == 0
+    arm = multi_geom_spec.geom("arm_collision")
+    assert arm.contype == 0
 
 
 # fmt: off

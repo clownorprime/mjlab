@@ -30,96 +30,98 @@ from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 
 
 def main(viewer: str = "auto") -> None:
-  configure_torch_backends()
-  device = "cuda:0" if torch.cuda.is_available() else "cpu"
+    configure_torch_backends()
+    device = "cuda:0" if torch.cuda.is_available() else "cpu"
 
-  cfg = unitree_go1_rough_env_cfg(play=True)
+    cfg = unitree_go1_rough_env_cfg(play=True)
 
-  spawn_patch_cfg = FlatPatchSamplingCfg(
-    num_patches=100,
-    patch_radius=0.3,
-    max_height_diff=0.05,
-  )
+    spawn_patch_cfg = FlatPatchSamplingCfg(
+        num_patches=100,
+        patch_radius=0.3,
+        max_height_diff=0.05,
+    )
 
-  # Override terrain: 1 row x 2 cols, curriculum mode so each column is deterministic.
-  # Column 0 = discrete obstacles, Column 1 = pyramid slope.
-  assert cfg.scene.terrain is not None
-  cfg.scene.terrain.terrain_generator = TerrainGeneratorCfg(
-    size=(4.0, 4.0),
-    num_rows=1,
-    num_cols=2,
-    border_width=1.0,
-    curriculum=True,
-    add_lights=True,
-    sub_terrains={
-      "discrete_obstacles": terrain_gen.HfDiscreteObstaclesTerrainCfg(
-        proportion=0.5,
-        obstacle_height_range=(0.05, 0.5),
-        obstacle_width_range=(0.4, 1.2),
-        num_obstacles=30,
-        platform_width=1.5,
-        border_width=0.25,
-        flat_patch_sampling={"spawn": spawn_patch_cfg},
-      ),
-      "pyramid_slope": terrain_gen.HfPyramidSlopedTerrainCfg(
-        proportion=0.5,
-        slope_range=(0.3, 0.8),
-        platform_width=1.5,
-        border_width=0.25,
-        flat_patch_sampling={"spawn": spawn_patch_cfg},
-      ),
-    },
-  )
+    # Override terrain: 1 row x 2 cols, curriculum mode so each column is deterministic.
+    # Column 0 = discrete obstacles, Column 1 = pyramid slope.
+    assert cfg.scene.terrain is not None
+    cfg.scene.terrain.terrain_generator = TerrainGeneratorCfg(
+        size=(4.0, 4.0),
+        num_rows=1,
+        num_cols=2,
+        border_width=1.0,
+        curriculum=True,
+        add_lights=True,
+        sub_terrains={
+            "discrete_obstacles": terrain_gen.HfDiscreteObstaclesTerrainCfg(
+                proportion=0.5,
+                obstacle_height_range=(0.05, 0.5),
+                obstacle_width_range=(0.4, 1.2),
+                num_obstacles=30,
+                platform_width=1.5,
+                border_width=0.25,
+                flat_patch_sampling={"spawn": spawn_patch_cfg},
+            ),
+            "pyramid_slope": terrain_gen.HfPyramidSlopedTerrainCfg(
+                proportion=0.5,
+                slope_range=(0.3, 0.8),
+                platform_width=1.5,
+                border_width=0.25,
+                flat_patch_sampling={"spawn": spawn_patch_cfg},
+            ),
+        },
+    )
 
-  # Remove all termination conditions except time limit.
-  for key in list(cfg.terminations):
-    if key != "time_out":
-      del cfg.terminations[key]
+    # Remove all termination conditions except time limit.
+    for key in list(cfg.terminations):
+        if key != "time_out":
+            del cfg.terminations[key]
 
-  # Reset every 2 seconds to better showcase flat patch spawning.
-  cfg.episode_length_s = 2.0
+    # Reset every 2 seconds to better showcase flat patch spawning.
+    cfg.episode_length_s = 2.0
 
-  # Replace reset_base event with flat-patch spawning.
-  cfg.events["reset_base"] = EventTermCfg(
-    func=mdp.reset_root_state_from_flat_patches,
-    mode="reset",
-    params={
-      "patch_name": "spawn",
-      "pose_range": {"z": (0.01, 0.05), "yaw": (-3.14, 3.14)},
-    },
-  )
+    # Replace reset_base event with flat-patch spawning.
+    cfg.events["reset_base"] = EventTermCfg(
+        func=mdp.reset_root_state_from_flat_patches,
+        mode="reset",
+        params={
+            "patch_name": "spawn",
+            "pose_range": {"z": (0.01, 0.05), "yaw": (-3.14, 3.14)},
+        },
+    )
 
-  print("=" * 60)
-  print("Flat Patch Terrain Demo")
-  print("  Toggle group 3 to see flat patch markers (orange spheres)")
-  print("  Press Enter in terminal to reset robot onto a flat patch")
-  print("=" * 60)
+    print("=" * 60)
+    print("Flat Patch Terrain Demo")
+    print("  Toggle group 3 to see flat patch markers (orange spheres)")
+    print("  Press Enter in terminal to reset robot onto a flat patch")
+    print("=" * 60)
 
-  env = ManagerBasedRlEnv(cfg=cfg, device=device)
-  env = RslRlVecEnvWrapper(env)
+    env = ManagerBasedRlEnv(cfg=cfg, device=device)
+    env = RslRlVecEnvWrapper(env)
 
-  class ZeroPolicy:
-    def __call__(self, obs) -> torch.Tensor:
-      del obs
-      return torch.zeros(env.unwrapped.action_space.shape, device=device)
+    class ZeroPolicy:
+        def __call__(self, obs) -> torch.Tensor:
+            del obs
+            return torch.zeros(env.unwrapped.action_space.shape, device=device)
 
-  policy = ZeroPolicy()
+    policy = ZeroPolicy()
 
-  if viewer == "auto":
-    has_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    resolved_viewer = "native" if has_display else "viser"
-  else:
-    resolved_viewer = viewer
+    if viewer == "auto":
+        has_display = bool(
+            os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+        )
+        resolved_viewer = "native" if has_display else "viser"
+    else:
+        resolved_viewer = viewer
 
-  if resolved_viewer == "native":
-    NativeMujocoViewer(env, policy).run()
-  elif resolved_viewer == "viser":
-    ViserPlayViewer(env, policy).run()
-  else:
-    raise ValueError(f"Unknown viewer: {viewer}")
+    if resolved_viewer == "native":
+        NativeMujocoViewer(env, policy).run()
+    elif resolved_viewer == "viser":
+        ViserPlayViewer(env, policy).run()
+    else:
+        raise ValueError(f"Unknown viewer: {viewer}")
 
-  env.close()
+    env.close()
 
 
 if __name__ == "__main__":
-  tyro.cli(main, config=mjlab.TYRO_FLAGS)
+    tyro.cli(main, config=mjlab.TYRO_FLAGS)

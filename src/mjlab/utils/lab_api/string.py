@@ -100,7 +100,9 @@ def is_lambda_expression(name: str) -> bool:
     """
     try:
         ast.parse(name)
-        return isinstance(ast.parse(name).body[0], ast.Expr) and isinstance(ast.parse(name).body[0].value, ast.Lambda)
+        return isinstance(ast.parse(name).body[0], ast.Expr) and isinstance(
+            ast.parse(name).body[0].value, ast.Lambda
+        )
     except SyntaxError:
         return False
 
@@ -124,7 +126,13 @@ def callable_to_string(value: Callable) -> str:
     if value.__name__ == "<lambda>":
         # we resolve the lambda expression by checking the source code and extracting the line with lambda expression
         # we also remove any comments from the line
-        lambda_line = inspect.getsourcelines(value)[0][0].strip().split("lambda")[1].strip().split(",")[0]
+        lambda_line = (
+            inspect.getsourcelines(value)[0][0]
+            .strip()
+            .split("lambda")[1]
+            .strip()
+            .split(",")[0]
+        )
         lambda_line = re.sub(r"#.*$", "", lambda_line).rstrip()
         return f"lambda {lambda_line}"
     else:
@@ -176,7 +184,9 @@ Regex operations.
 
 
 def resolve_matching_names(
-    keys: str | Sequence[str], list_of_strings: Sequence[str], preserve_order: bool = False
+    keys: str | Sequence[str],
+    list_of_strings: Sequence[str],
+    preserve_order: bool = False,
 ) -> tuple[list[int], list[str]]:
     """Match a list of query regular expressions against a list of strings and return the matched indices and names.
 
@@ -304,7 +314,9 @@ def resolve_matching_names_values(
     """
     # check valid input
     if not isinstance(data, dict):
-        raise TypeError(f"Input argument `data` should be a dictionary. Received: {data}")
+        raise TypeError(
+            f"Input argument `data` should be a dictionary. Received: {data}"
+        )
     # find matching patterns
     index_list = []
     names_list = []

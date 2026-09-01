@@ -35,8 +35,8 @@ REMOVE = (*BACKENDS, "gl_context.pyi", "renderer.pyi", "rendering")
 # Backend imports in __init__.pyi, e.g. "from mujoco.cgl import GLContext" and
 # "from . import cgl", along with the names they contribute to __all__.
 DROP_IMPORT = re.compile(
-  rf"^(?:from mujoco\.(?:{'|'.join(BACKENDS)}) import GLContext"
-  rf"|from \. import (?:{'|'.join(BACKENDS)}))$"
+    rf"^(?:from mujoco\.(?:{'|'.join(BACKENDS)}) import GLContext"
+    rf"|from \. import (?:{'|'.join(BACKENDS)}))$"
 )
 # Module-level constants in __init__.pyi that exist only on some platforms
 # (macOS exposes is_rosetta / proc_translated for Rosetta detection; Linux does
@@ -54,51 +54,51 @@ VALUE_COMMENT = re.compile(r" {2,}# value = .*$")
 
 # A string constant whose default is an absolute install path.
 PATH_DEFAULT = re.compile(
-  r"^(\s*\w+: str) = '[^']*(?:site-packages|/Users/|/home/)[^']*'\s*$"
+    r"^(\s*\w+: str) = '[^']*(?:site-packages|/Users/|/home/)[^']*'\s*$"
 )
 
 
 def remove_backend_stubs() -> None:
-  for name in REMOVE:
-    target = STUB_DIR / name
-    if target.is_dir():
-      shutil.rmtree(target)
-    elif target.exists():
-      target.unlink()
+    for name in REMOVE:
+        target = STUB_DIR / name
+        if target.is_dir():
+            shutil.rmtree(target)
+        elif target.exists():
+            target.unlink()
 
 
 def patch_init() -> None:
-  init = STUB_DIR / "__init__.pyi"
-  out = []
-  for line in init.read_text().splitlines():
-    if DROP_IMPORT.match(line.strip()) or PLATFORM_ONLY_DEF.match(line):
-      continue
-    line = SYSTEM_DEFAULT.sub(r"\1", line)
-    if line.startswith("__all__"):
-      for name in DROP_FROM_ALL:
-        line = line.replace(f"'{name}', ", "")
-    out.append(line)
-  init.write_text("\n".join(out) + "\n")
+    init = STUB_DIR / "__init__.pyi"
+    out = []
+    for line in init.read_text().splitlines():
+        if DROP_IMPORT.match(line.strip()) or PLATFORM_ONLY_DEF.match(line):
+            continue
+        line = SYSTEM_DEFAULT.sub(r"\1", line)
+        if line.startswith("__all__"):
+            for name in DROP_FROM_ALL:
+                line = line.replace(f"'{name}', ", "")
+        out.append(line)
+    init.write_text("\n".join(out) + "\n")
 
 
 def sanitize_machine_specific() -> None:
-  for path in STUB_DIR.rglob("*.pyi"):
-    out = []
-    for line in path.read_text().splitlines():
-      if "# value = " in line and ("site-packages" in line or "0x" in line):
-        line = VALUE_COMMENT.sub("", line)
-      match = PATH_DEFAULT.match(line)
-      if match:
-        line = match.group(1)
-      out.append(line)
-    path.write_text("\n".join(out) + "\n")
+    for path in STUB_DIR.rglob("*.pyi"):
+        out = []
+        for line in path.read_text().splitlines():
+            if "# value = " in line and ("site-packages" in line or "0x" in line):
+                line = VALUE_COMMENT.sub("", line)
+            match = PATH_DEFAULT.match(line)
+            if match:
+                line = match.group(1)
+            out.append(line)
+        path.write_text("\n".join(out) + "\n")
 
 
 def main() -> None:
-  remove_backend_stubs()
-  patch_init()
-  sanitize_machine_specific()
+    remove_backend_stubs()
+    patch_init()
+    sanitize_machine_specific()
 
 
 if __name__ == "__main__":
-  main()
+    main()
