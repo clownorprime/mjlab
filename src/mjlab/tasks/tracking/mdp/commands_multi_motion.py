@@ -4,7 +4,7 @@ import copy
 import math
 import os
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 import numpy as np
 import torch
@@ -66,8 +66,7 @@ class MultiMotionLoader:
             bav = torch.tensor(
                 data["body_ang_vel_w"], dtype=torch.float32, device=device
             )
-
-            joint_pos_list.append(jp)
+            joint_pos_list.append(jp) 
             joint_vel_list.append(jv)
             body_pos_w_list.append(bp)
             body_quat_w_list.append(bq)
@@ -118,11 +117,11 @@ class MultiMotionLoader:
         return self._body_ang_vel_w[:, :, self._body_indexes]
 
 
-class MotionCommand(CommandTerm):
-    cfg: MotionCommandCfg
-    _env: ManagerBasedRLEnv
+class MultiMotionCommand(CommandTerm):
+    cfg: MultiMotionCommandCfg
+    env: ManagerBasedRlEnv
 
-    def __init__(self, cfg: MotionCommandCfg, env: ManagerBasedRLEnv):
+    def __init__(self, cfg: MultiMotionCommandCfg, env: ManagerBasedRlEnv):
         super().__init__(cfg, env)
 
         self.robot: Entity = env.scene[cfg.entity_name]
@@ -217,6 +216,10 @@ class MotionCommand(CommandTerm):
             self.num_envs, device=self.device
         )
 
+        self._ghost_model = None
+        self._ghost_color = np.array(cfg.viz.ghost_color, dtype=np.float32)
+        self._pending_forward = False
+
     @property
     def command(self) -> torch.Tensor:
         return torch.cat([self.joint_pos, self.joint_vel], dim=1)
@@ -285,35 +288,35 @@ class MotionCommand(CommandTerm):
 
     @property
     def robot_body_pos_w(self) -> torch.Tensor:
-        return self.robot.data.body_pos_w[:, self.body_indexes]
+        return self.robot.data.body_link_pos_w[:, self.body_indexes]
 
     @property
     def robot_body_quat_w(self) -> torch.Tensor:
-        return self.robot.data.body_quat_w[:, self.body_indexes]
+        return self.robot.data.body_link_quat_w[:, self.body_indexes]
 
     @property
     def robot_body_lin_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_lin_vel_w[:, self.body_indexes]
+        return self.robot.data.body_link_lin_vel_w[:, self.body_indexes]
 
     @property
     def robot_body_ang_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_ang_vel_w[:, self.body_indexes]
+        return self.robot.data.body_link_ang_vel_w[:, self.body_indexes]
 
     @property
     def robot_anchor_pos_w(self) -> torch.Tensor:
-        return self.robot.data.body_pos_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_link_pos_w[:, self.robot_anchor_body_index]
 
     @property
     def robot_anchor_quat_w(self) -> torch.Tensor:
-        return self.robot.data.body_quat_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_link_quat_w[:, self.robot_anchor_body_index]
 
     @property
     def robot_anchor_lin_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_lin_vel_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_link_lin_vel_w[:, self.robot_anchor_body_index]
 
     @property
     def robot_anchor_ang_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_ang_vel_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_link_ang_vel_w[:, self.robot_anchor_body_index]
 
     def _update_metrics(self):
         self.metrics["error_anchor_pos"] = torch.norm(
@@ -351,9 +354,6 @@ class MotionCommand(CommandTerm):
         )
 
     def _adaptive_sampling(self, env_ids: torch.Tensor):
-        if len(env_ids) == 0:
-            return
-
         episode_failed = self._env.termination_manager.terminated[env_ids]
         # Clear failure histogram for the current update.
         self._current_bin_failed.zero_()
@@ -479,11 +479,9 @@ class MotionCommand(CommandTerm):
 
         root_state = torch.cat([root_pos, root_ori, root_lin_vel, root_ang_vel], dim=-1)
         self.robot.write_root_state_to_sim(root_state, env_ids=env_ids)
+        self.robot.reset(env_ids=env_ids)
 
     def _resample_command(self, env_ids: torch.Tensor):
-        if len(env_ids) == 0:
-            return
-
         if self.cfg.sampling_mode == "start":
             self.time_steps[env_ids] = 0
         elif self.cfg.sampling_mode == "uniform":
@@ -492,10 +490,10 @@ class MotionCommand(CommandTerm):
             assert self.cfg.sampling_mode == "adaptive"
             self._adaptive_sampling(env_ids)
 
-        root_pos = self.body_pos_w[:, 0].clone()
-        root_ori = self.body_quat_w[:, 0].clone()
-        root_lin_vel = self.body_lin_vel_w[:, 0].clone()
-        root_ang_vel = self.body_ang_vel_w[:, 0].clone()
+        root_pos = self.body_pos_w[env_ids, 0].clone()
+        root_ori = self.body_quat_w[env_ids, 0].clone()
+        root_lin_vel = self.body_lin_vel_w[env_ids, 0].clone()
+        root_ang_vel = self.body_ang_vel_w[env_ids, 0].clone()
 
         range_list = [
             self.cfg.pose_range.get(key, (0.0, 0.0))
@@ -505,12 +503,11 @@ class MotionCommand(CommandTerm):
         rand_samples = sample_uniform(
             ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=self.device
         )
-        root_pos[env_ids] += rand_samples[:, 0:3]
+        root_pos += rand_samples[:, 0:3]
         orientations_delta = quat_from_euler_xyz(
             rand_samples[:, 3], rand_samples[:, 4], rand_samples[:, 5]
         )
-        root_ori[env_ids] = quat_mul(orientations_delta, root_ori[env_ids])
-
+        root_ori = quat_mul(orientations_delta, root_ori)
         range_list = [
             self.cfg.velocity_range.get(key, (0.0, 0.0))
             for key in ["x", "y", "z", "roll", "pitch", "yaw"]
@@ -519,21 +516,19 @@ class MotionCommand(CommandTerm):
         rand_samples = sample_uniform(
             ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=self.device
         )
-        root_lin_vel[env_ids] += rand_samples[:, :3]
-        root_ang_vel[env_ids] += rand_samples[:, 3:]
+        root_lin_vel += rand_samples[:, :3]
+        root_ang_vel += rand_samples[:, 3:]
 
-        joint_pos = self.joint_pos.clone()
-        joint_vel = self.joint_vel.clone()
+        joint_pos = self.joint_pos[env_ids].clone()
+        joint_vel = self.joint_vel[env_ids]
 
         joint_pos += sample_uniform(
-            *self.cfg.joint_position_range, joint_pos.shape, joint_pos.device
+            lower=self.cfg.joint_position_range[0],
+            upper=self.cfg.joint_position_range[1],
+            size=joint_pos.shape,
+            device=joint_pos.device,  # type: ignore
         )
-        soft_joint_pos_limits = self.robot.data.soft_joint_pos_limits[env_ids]
-        joint_pos[env_ids] = torch.clip(
-            joint_pos[env_ids],
-            soft_joint_pos_limits[:, :, 0],
-            soft_joint_pos_limits[:, :, 1],
-        )
+
         self._write_reference_state_to_sim(
             env_ids,
             root_pos,
@@ -543,6 +538,7 @@ class MotionCommand(CommandTerm):
             joint_pos,
             joint_vel,
         )
+        self._pending_forward = True
 
     def update_relative_body_poses(self) -> None:
         """Recompute ``body_pos_relative_w`` and ``body_quat_relative_w``.
@@ -591,7 +587,7 @@ class MotionCommand(CommandTerm):
 
         wrap_ids = torch.where(self.time_steps >= self.motion_length)[0]
         if wrap_ids.numel() > 0:
-            self._resample_command(env_ids)
+            self._resample_command(wrap_ids)
 
         # _resample_command writes qpos/qvel but does not refresh derived
         # quantities; forward() so update_relative_body_poses reads the
@@ -611,7 +607,7 @@ class MotionCommand(CommandTerm):
                 self.cfg.adaptive_alpha * self._current_bin_failed
                 + (1 - self.cfg.adaptive_alpha) * self.bin_failed_count
             )
-        self._current_bin_failed.zero()
+        self._current_bin_failed.zero_()
 
     def _debug_vis_impl(self, visualizer: DebugVisualizer) -> None:
         """Draw ghost robot or frames based on visualization mode."""
@@ -780,8 +776,8 @@ class MotionCommand(CommandTerm):
 
 
 @dataclass(kw_only=True)
-class MotionCommandCfg(CommandTermCfg):
-    motion_file: str
+class MultiMotionCommandCfg(CommandTermCfg):
+    motion_files: list[str]
     anchor_body_name: str
     body_names: tuple[str, ...]
     entity_name: str
@@ -801,5 +797,5 @@ class MotionCommandCfg(CommandTermCfg):
 
     viz: VizCfg = field(default_factory=VizCfg)
 
-    def build(self, env: ManagerBasedRlEnv) -> MotionCommand:
-        return MotionCommand(self, env)
+    def build(self, env: ManagerBasedRlEnv) -> MultiMotionCommand:
+        return MultiMotionCommand(self, env)

@@ -244,6 +244,7 @@ def run_sim(
             reset_flag,
         ) = motion.get_next_state()
 
+        print(f"motion_base_pos.shape: {motion_base_pos.shape}")
         root_states = robot.data.default_root_state.clone()
         root_states[:, 0:3] = motion_base_pos
         root_states[:, :2] += scene.env_origins[:, :2]

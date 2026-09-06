@@ -1,5 +1,6 @@
 """Script to play RL agent with RSL-RL."""
 
+import glob
 import os
 import sys
 import time as _time
@@ -15,12 +16,39 @@ from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
 from mjlab.scripts._cli import maybe_print_top_level_help
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
-from mjlab.tasks.tracking.mdp import MotionCommandCfg
+from mjlab.tasks.tracking.mdp import MotionCommandCfg, MultiMotionCommandCfg
 from mjlab.utils.os import get_wandb_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 from mjlab.viewer.viser.viewer import CheckpointManager, format_time_ago
+
+
+def get_motion_files(motion_path: str) -> list[str]:
+    """
+    Get a list of motion files.
+
+    Args:
+        motion_path: File path or directory path.
+
+    Returns:
+        List of motion file paths.
+    """
+    if os.path.isfile(motion_path):
+        # Single-file input.
+        return [motion_path]
+    elif os.path.isdir(motion_path):
+        # Directory input: collect all .npz files.
+        motion_files = glob.glob(os.path.join(motion_path, "*.npz"))
+        if not motion_files:
+            raise ValueError(f"No .npz files found in directory: {motion_path}")
+        motion_files.sort()
+        print(f"Found {len(motion_files)} motion files in {motion_path}")
+        for file in motion_files:
+            print(f"  - {os.path.basename(file)}")
+        return motion_files
+    else:
+        raise ValueError(f"Invalid path: {motion_path}. Must be a file or directory.")
 
 
 def _parse_wandb_dt(value: str | datetime) -> datetime:
@@ -39,6 +67,7 @@ class PlayConfig:
     """Optional checkpoint name within the W&B run to load (e.g. 'model_4000.pt')."""
     checkpoint_file: str | None = None
     motion_file: str | None = None
+    motion_path: str | None = None
     num_envs: int | None = None
     device: str | None = None
     video: bool = False
@@ -72,15 +101,24 @@ def run_play(task_id: str, cfg: PlayConfig):
         env_cfg.terminations = {}
         print("[INFO]: Terminations disabled")
 
-    # Check if this is a tracking task by checking for motion command.
+    # Check if this is a single-motion tracking task by checking for motion command.
     is_tracking_task = "motion" in env_cfg.commands and isinstance(
         env_cfg.commands["motion"], MotionCommandCfg
+    )
+    is_multi_tracking_task = "motion" in env_cfg.commands and isinstance(
+        env_cfg.commands["motion"], MultiMotionCommandCfg
     )
 
     if is_tracking_task and cfg._demo_mode:
         # Demo mode: use uniform sampling to see more diversity with num_envs > 1.
         motion_cmd = env_cfg.commands["motion"]
         assert isinstance(motion_cmd, MotionCommandCfg)
+        motion_cmd.sampling_mode = "uniform"
+
+    if is_multi_tracking_task and cfg._demo_mode:
+        # Demo mode: use uniform sampling to see more diversity with num_envs > 1.
+        motion_cmd = env_cfg.commands["motion"]
+        assert isinstance(motion_cmd, MultiMotionCommandCfg)
         motion_cmd.sampling_mode = "uniform"
 
     if is_tracking_task:
@@ -129,6 +167,51 @@ def run_play(task_id: str, cfg: PlayConfig):
                     if art is None:
                         raise RuntimeError("No motion artifact found in the run.")
                     motion_cmd.motion_file = str(Path(art.download()) / "motion.npz")
+
+    if is_multi_tracking_task:
+        motion_cmd = env_cfg.commands["motion"]
+        assert isinstance(motion_cmd, MultiMotionCommandCfg)
+
+        motion_path = cfg.motion_path or cfg.motion_file
+        if motion_path is not None:
+            print(f"[INFO]: Using local motion path: {motion_path}")
+            motion_cmd.motion_files = get_motion_files(motion_path)
+        elif DUMMY_MODE:
+            if not cfg.registry_name:
+                raise ValueError(
+                    "Multi-tracking tasks require either:\n"
+                    "  --motion-path /path/to/motions_or_motion.npz "
+                    "(local file or directory)\n"
+                    "  --registry-name your-org/motions/motion-name "
+                    "(download from WandB)"
+                )
+            # Check if the registry name includes alias, if not, append ":latest".
+            registry_name = cfg.registry_name
+            if ":" not in registry_name:
+                registry_name = registry_name + ":latest"
+            import wandb
+
+            api = wandb.Api()
+            artifact = api.artifact(registry_name)
+            motion_cmd.motion_files = get_motion_files(str(Path(artifact.download())))
+        else:
+            if cfg.wandb_run_path is None:
+                raise ValueError(
+                    "Multi-tracking tasks require `motion_path` when using a local "
+                    "checkpoint, or provide `wandb_run_path` so the motion artifact "
+                    "can be resolved."
+                )
+            import wandb
+
+            api = wandb.Api()
+            wandb_run = api.run(str(cfg.wandb_run_path))
+            art = next(
+                (a for a in wandb_run.used_artifacts() if a.type == "motions"),
+                None,
+            )
+            if art is None:
+                raise RuntimeError("No motion artifact found in the run.")
+            motion_cmd.motion_files = get_motion_files(str(Path(art.download())))
 
     log_dir: Path | None = None
     resume_path: Path | None = None

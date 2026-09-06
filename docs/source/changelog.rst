@@ -57,6 +57,8 @@ Added
   ``mjtTextureRole`` slot (RGB by default) of each selected material,
   sampling uniformly from ``asset_cfg.texture_names``. Contribution by
   @bd-pmorais.
+- Added ``src/mjlab/scripts/npz_to_mp4.py`` to render a motion ``npz`` file
+  into a ``motion.mp4`` video with the existing G1 tracking viewer setup.
 
 .. figure:: _static/changelog/mat_texid_dr.gif
    :width: 30%

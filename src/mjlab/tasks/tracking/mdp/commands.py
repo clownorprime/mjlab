@@ -448,6 +448,7 @@ class MotionCommand(CommandTerm):
             self.time_steps += 1
         else:
             self.time_steps[env_ids] += 1
+
         wrap_ids = torch.where(self.time_steps >= self.motion.time_step_total)[0]
         if wrap_ids.numel() > 0:
             self._resample_command(wrap_ids)

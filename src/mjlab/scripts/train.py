@@ -1,5 +1,6 @@
 """Script to train RL agent with RSL-RL."""
 
+
 import logging
 import os
 import sys
@@ -14,12 +15,39 @@ from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
 from mjlab.rl import MjlabOnPolicyRunner, RslRlBaseRunnerCfg, RslRlVecEnvWrapper
 from mjlab.scripts._cli import maybe_print_top_level_help
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
-from mjlab.tasks.tracking.mdp import MotionCommandCfg
+from mjlab.tasks.tracking.mdp import MotionCommandCfg, MultiMotionCommandCfg
 from mjlab.utils.gpu import select_gpus
 from mjlab.utils.os import dump_yaml, get_checkpoint_path, get_wandb_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wandb import add_wandb_tags
 from mjlab.utils.wrappers import VideoRecorder
+import glob
+
+def get_motion_files(motion_path: str) -> list[str]:
+    """
+    Get a list of motion files.
+    
+    Args:
+        motion_path: File path or directory path.
+        
+    Returns:
+        List of motion file paths.
+    """
+    if os.path.isfile(motion_path):
+        # Single-file input.
+        return [motion_path]
+    elif os.path.isdir(motion_path):
+        # Directory input: collect all .npz files.
+        motion_files = glob.glob(os.path.join(motion_path, "*.npz"))
+        if not motion_files:
+            raise ValueError(f"No .npz files found in directory: {motion_path}")
+        motion_files.sort()
+        print(f"Found {len(motion_files)} motion files in {motion_path}")
+        for file in motion_files:
+            print(f"  - {os.path.basename(file)}")
+        return motion_files
+    else:
+        raise ValueError(f"Invalid path: {motion_path}. Must be a file or directory.")
 
 
 @dataclass(frozen=True)
@@ -38,6 +66,7 @@ class TrainConfig:
     wandb_checkpoint_name: str | None = None
     """Optional checkpoint name within the W&B run to load (e.g. 'model_4000.pt')."""
     gpu_ids: list[int] | Literal["all"] | None = field(default_factory=lambda: [0])
+    motion_path: str | None = None
 
     @staticmethod
     def from_task(task_id: str) -> "TrainConfig":
@@ -74,7 +103,6 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
     is_tracking_task = "motion" in cfg.env.commands and isinstance(
         cfg.env.commands["motion"], MotionCommandCfg
     )
-
     if is_tracking_task:
         motion_cmd = cfg.env.commands["motion"]
         assert isinstance(motion_cmd, MotionCommandCfg)
@@ -98,6 +126,15 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
                 "  --registry-name your-org/motions/motion-name (download from WandB)\n"
                 "  --env.commands.motion.motion-file /path/to/motion.npz (local file)"
             )
+
+    # Check if this is a multi tracking task by checking for motion command.
+    is_multi_tracking_task = "motion" in cfg.env.commands and isinstance(
+            cfg.env.commands["motion"], MultiMotionCommandCfg
+            )
+    if is_multi_tracking_task:
+        motion_cmd = cfg.env.commands["motion"]
+        assert isinstance(motion_cmd, MultiMotionCommandCfg)
+        motion_cmd.motion_files = get_motion_files(cfg.motion_path)
 
     # Enable NaN guard if requested.
     if cfg.enable_nan_guard:

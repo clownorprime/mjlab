@@ -1,0 +1,795 @@
+--- git commit ---
+81f4b57e0d3ac2a0554ef9112c4be352dfd59b16
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add/rm <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   docs/source/changelog.rst
+	deleted:    src/mjlab/managers/.command_manager.py.swp
+	modified:   src/mjlab/scripts/__pycache__/csv_to_npz.cpython-313.pyc
+	modified:   src/mjlab/scripts/__pycache__/play.cpython-313.pyc
+	modified:   src/mjlab/scripts/__pycache__/train.cpython-313.pyc
+	modified:   src/mjlab/scripts/csv_to_npz.py
+	modified:   src/mjlab/scripts/play.py
+	modified:   src/mjlab/scripts/train.py
+	deleted:    src/mjlab/tasks/tracking/.tracking_env_cfg.py.swp
+	modified:   src/mjlab/tasks/tracking/__pycache__/tracking_env_cfg.cpython-313.pyc
+	deleted:    src/mjlab/tasks/tracking/config/g1/.__init__.py.swo
+	deleted:    src/mjlab/tasks/tracking/config/g1/.env_cfgs.py.swo
+	modified:   src/mjlab/tasks/tracking/config/g1/__init__.py
+	modified:   src/mjlab/tasks/tracking/config/g1/__pycache__/__init__.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/config/g1/__pycache__/env_cfgs.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/config/g1/__pycache__/rl_cfg.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/config/g1/env_cfgs.py
+	modified:   src/mjlab/tasks/tracking/config/g1/rl_cfg.py
+	deleted:    src/mjlab/tasks/tracking/mdp/.commands.py.swp
+	modified:   src/mjlab/tasks/tracking/mdp/__init__.py
+	modified:   src/mjlab/tasks/tracking/mdp/__pycache__/__init__.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/mdp/__pycache__/commands.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/mdp/__pycache__/commands_multi_motion.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/mdp/__pycache__/rewards.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/mdp/__pycache__/terminations.cpython-313.pyc
+	modified:   src/mjlab/tasks/tracking/mdp/commands.py
+	modified:   src/mjlab/tasks/tracking/mdp/commands_multi_motion.py
+	modified:   src/mjlab/tasks/tracking/tracking_env_cfg.py
+	modified:   wandb/debug-internal.log
+	modified:   wandb/debug.log
+	modified:   wandb/latest-run
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	motion.mp4
+	src/mjlab/scripts/convert_isaac_npz_to_mjlab_order.py
+	src/mjlab/scripts/list_joint_order.py
+	src/mjlab/scripts/npz_to_csv.py
+	src/mjlab/scripts/npz_to_mp4.py
+	src/mjlab/scripts/npz_to_wandb.py
+	src/mjlab/scripts/replay_npz.py
+	src/mjlab/tasks/tracking/tracking_multi_motion_env_cfg.py
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/docs/source/changelog.rst b/docs/source/changelog.rst
+index 491a9d8..729554b 100644
+--- a/docs/source/changelog.rst
++++ b/docs/source/changelog.rst
+@@ -57,6 +57,8 @@ Added
+   ``mjtTextureRole`` slot (RGB by default) of each selected material,
+   sampling uniformly from ``asset_cfg.texture_names``. Contribution by
+   @bd-pmorais.
++- Added ``src/mjlab/scripts/npz_to_mp4.py`` to render a motion ``npz`` file
++  into a ``motion.mp4`` video with the existing G1 tracking viewer setup.
+ 
+ .. figure:: _static/changelog/mat_texid_dr.gif
+    :width: 30%
+diff --git a/src/mjlab/managers/.command_manager.py.swp b/src/mjlab/managers/.command_manager.py.swp
+deleted file mode 100644
+index 85f31ff..0000000
+Binary files a/src/mjlab/managers/.command_manager.py.swp and /dev/null differ
+diff --git a/src/mjlab/scripts/__pycache__/csv_to_npz.cpython-313.pyc b/src/mjlab/scripts/__pycache__/csv_to_npz.cpython-313.pyc
+index 63da770..c790089 100644
+Binary files a/src/mjlab/scripts/__pycache__/csv_to_npz.cpython-313.pyc and b/src/mjlab/scripts/__pycache__/csv_to_npz.cpython-313.pyc differ
+diff --git a/src/mjlab/scripts/__pycache__/play.cpython-313.pyc b/src/mjlab/scripts/__pycache__/play.cpython-313.pyc
+index 26a80be..6a6d0b6 100644
+Binary files a/src/mjlab/scripts/__pycache__/play.cpython-313.pyc and b/src/mjlab/scripts/__pycache__/play.cpython-313.pyc differ
+diff --git a/src/mjlab/scripts/__pycache__/train.cpython-313.pyc b/src/mjlab/scripts/__pycache__/train.cpython-313.pyc
+index 4f23ff6..ed147d3 100644
+Binary files a/src/mjlab/scripts/__pycache__/train.cpython-313.pyc and b/src/mjlab/scripts/__pycache__/train.cpython-313.pyc differ
+diff --git a/src/mjlab/scripts/csv_to_npz.py b/src/mjlab/scripts/csv_to_npz.py
+index 5e9674a..1997867 100644
+--- a/src/mjlab/scripts/csv_to_npz.py
++++ b/src/mjlab/scripts/csv_to_npz.py
+@@ -244,6 +244,7 @@ def run_sim(
+             reset_flag,
+         ) = motion.get_next_state()
+ 
++        print(f"motion_base_pos.shape: {motion_base_pos.shape}")
+         root_states = robot.data.default_root_state.clone()
+         root_states[:, 0:3] = motion_base_pos
+         root_states[:, :2] += scene.env_origins[:, :2]
+diff --git a/src/mjlab/scripts/play.py b/src/mjlab/scripts/play.py
+index 68b00a1..7de393f 100644
+--- a/src/mjlab/scripts/play.py
++++ b/src/mjlab/scripts/play.py
+@@ -1,5 +1,6 @@
+ """Script to play RL agent with RSL-RL."""
+ 
++import glob
+ import os
+ import sys
+ import time as _time
+@@ -15,7 +16,7 @@ from mjlab.envs import ManagerBasedRlEnv
+ from mjlab.rl import MjlabOnPolicyRunner, RslRlVecEnvWrapper
+ from mjlab.scripts._cli import maybe_print_top_level_help
+ from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
+-from mjlab.tasks.tracking.mdp import MotionCommandCfg
++from mjlab.tasks.tracking.mdp import MotionCommandCfg, MultiMotionCommandCfg
+ from mjlab.utils.os import get_wandb_checkpoint_path
+ from mjlab.utils.torch import configure_torch_backends
+ from mjlab.utils.wrappers import VideoRecorder
+@@ -23,6 +24,33 @@ from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
+ from mjlab.viewer.viser.viewer import CheckpointManager, format_time_ago
+ 
+ 
++def get_motion_files(motion_path: str) -> list[str]:
++    """
++    Get a list of motion files.
++
++    Args:
++        motion_path: File path or directory path.
++
++    Returns:
++        List of motion file paths.
++    """
++    if os.path.isfile(motion_path):
++        # Single-file input.
++        return [motion_path]
++    elif os.path.isdir(motion_path):
++        # Directory input: collect all .npz files.
++        motion_files = glob.glob(os.path.join(motion_path, "*.npz"))
++        if not motion_files:
++            raise ValueError(f"No .npz files found in directory: {motion_path}")
++        motion_files.sort()
++        print(f"Found {len(motion_files)} motion files in {motion_path}")
++        for file in motion_files:
++            print(f"  - {os.path.basename(file)}")
++        return motion_files
++    else:
++        raise ValueError(f"Invalid path: {motion_path}. Must be a file or directory.")
++
++
+ def _parse_wandb_dt(value: str | datetime) -> datetime:
+     """Parse a W&B datetime string (or pass through a datetime object)."""
+     if isinstance(value, str):
+@@ -39,6 +67,7 @@ class PlayConfig:
+     """Optional checkpoint name within the W&B run to load (e.g. 'model_4000.pt')."""
+     checkpoint_file: str | None = None
+     motion_file: str | None = None
++    motion_path: str | None = None
+     num_envs: int | None = None
+     device: str | None = None
+     video: bool = False
+@@ -72,10 +101,13 @@ def run_play(task_id: str, cfg: PlayConfig):
+         env_cfg.terminations = {}
+         print("[INFO]: Terminations disabled")
+ 
+-    # Check if this is a tracking task by checking for motion command.
++    # Check if this is a single-motion tracking task by checking for motion command.
+     is_tracking_task = "motion" in env_cfg.commands and isinstance(
+         env_cfg.commands["motion"], MotionCommandCfg
+     )
++    is_multi_tracking_task = "motion" in env_cfg.commands and isinstance(
++        env_cfg.commands["motion"], MultiMotionCommandCfg
++    )
+ 
+     if is_tracking_task and cfg._demo_mode:
+         # Demo mode: use uniform sampling to see more diversity with num_envs > 1.
+@@ -83,6 +115,12 @@ def run_play(task_id: str, cfg: PlayConfig):
+         assert isinstance(motion_cmd, MotionCommandCfg)
+         motion_cmd.sampling_mode = "uniform"
+ 
++    if is_multi_tracking_task and cfg._demo_mode:
++        # Demo mode: use uniform sampling to see more diversity with num_envs > 1.
++        motion_cmd = env_cfg.commands["motion"]
++        assert isinstance(motion_cmd, MultiMotionCommandCfg)
++        motion_cmd.sampling_mode = "uniform"
++
+     if is_tracking_task:
+         motion_cmd = env_cfg.commands["motion"]
+         assert isinstance(motion_cmd, MotionCommandCfg)
+@@ -130,6 +168,51 @@ def run_play(task_id: str, cfg: PlayConfig):
+                         raise RuntimeError("No motion artifact found in the run.")
+                     motion_cmd.motion_file = str(Path(art.download()) / "motion.npz")
+ 
++    if is_multi_tracking_task:
++        motion_cmd = env_cfg.commands["motion"]
++        assert isinstance(motion_cmd, MultiMotionCommandCfg)
++
++        motion_path = cfg.motion_path or cfg.motion_file
++        if motion_path is not None:
++            print(f"[INFO]: Using local motion path: {motion_path}")
++            motion_cmd.motion_files = get_motion_files(motion_path)
++        elif DUMMY_MODE:
++            if not cfg.registry_name:
++                raise ValueError(
++                    "Multi-tracking tasks require either:\n"
++                    "  --motion-path /path/to/motions_or_motion.npz "
++                    "(local file or directory)\n"
++                    "  --registry-name your-org/motions/motion-name "
++                    "(download from WandB)"
++                )
++            # Check if the registry name includes alias, if not, append ":latest".
++            registry_name = cfg.registry_name
++            if ":" not in registry_name:
++                registry_name = registry_name + ":latest"
++            import wandb
++
++            api = wandb.Api()
++            artifact = api.artifact(registry_name)
++            motion_cmd.motion_files = get_motion_files(str(Path(artifact.download())))
++        else:
++            if cfg.wandb_run_path is None:
++                raise ValueError(
++                    "Multi-tracking tasks require `motion_path` when using a local "
++                    "checkpoint, or provide `wandb_run_path` so the motion artifact "
++                    "can be resolved."
++                )
++            import wandb
++
++            api = wandb.Api()
++            wandb_run = api.run(str(cfg.wandb_run_path))
++            art = next(
++                (a for a in wandb_run.used_artifacts() if a.type == "motions"),
++                None,
++            )
++            if art is None:
++                raise RuntimeError("No motion artifact found in the run.")
++            motion_cmd.motion_files = get_motion_files(str(Path(art.download())))
++
+     log_dir: Path | None = None
+     resume_path: Path | None = None
+     if TRAINED_MODE:
+diff --git a/src/mjlab/scripts/train.py b/src/mjlab/scripts/train.py
+index ea7bc4e..4cf23fd 100644
+--- a/src/mjlab/scripts/train.py
++++ b/src/mjlab/scripts/train.py
+@@ -1,5 +1,6 @@
+ """Script to train RL agent with RSL-RL."""
+ 
++
+ import logging
+ import os
+ import sys
+@@ -14,12 +15,39 @@ from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
+ from mjlab.rl import MjlabOnPolicyRunner, RslRlBaseRunnerCfg, RslRlVecEnvWrapper
+ from mjlab.scripts._cli import maybe_print_top_level_help
+ from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
+-from mjlab.tasks.tracking.mdp import MotionCommandCfg
++from mjlab.tasks.tracking.mdp import MotionCommandCfg, MultiMotionCommandCfg
+ from mjlab.utils.gpu import select_gpus
+ from mjlab.utils.os import dump_yaml, get_checkpoint_path, get_wandb_checkpoint_path
+ from mjlab.utils.torch import configure_torch_backends
+ from mjlab.utils.wandb import add_wandb_tags
+ from mjlab.utils.wrappers import VideoRecorder
++import glob
++
++def get_motion_files(motion_path: str) -> list[str]:
++    """
++    Get a list of motion files.
++    
++    Args:
++        motion_path: File path or directory path.
++        
++    Returns:
++        List of motion file paths.
++    """
++    if os.path.isfile(motion_path):
++        # Single-file input.
++        return [motion_path]
++    elif os.path.isdir(motion_path):
++        # Directory input: collect all .npz files.
++        motion_files = glob.glob(os.path.join(motion_path, "*.npz"))
++        if not motion_files:
++            raise ValueError(f"No .npz files found in directory: {motion_path}")
++        motion_files.sort()
++        print(f"Found {len(motion_files)} motion files in {motion_path}")
++        for file in motion_files:
++            print(f"  - {os.path.basename(file)}")
++        return motion_files
++    else:
++        raise ValueError(f"Invalid path: {motion_path}. Must be a file or directory.")
+ 
+ 
+ @dataclass(frozen=True)
+@@ -38,6 +66,7 @@ class TrainConfig:
+     wandb_checkpoint_name: str | None = None
+     """Optional checkpoint name within the W&B run to load (e.g. 'model_4000.pt')."""
+     gpu_ids: list[int] | Literal["all"] | None = field(default_factory=lambda: [0])
++    motion_path: str | None = None
+ 
+     @staticmethod
+     def from_task(task_id: str) -> "TrainConfig":
+@@ -74,7 +103,6 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
+     is_tracking_task = "motion" in cfg.env.commands and isinstance(
+         cfg.env.commands["motion"], MotionCommandCfg
+     )
+-
+     if is_tracking_task:
+         motion_cmd = cfg.env.commands["motion"]
+         assert isinstance(motion_cmd, MotionCommandCfg)
+@@ -99,6 +127,15 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
+                 "  --env.commands.motion.motion-file /path/to/motion.npz (local file)"
+             )
+ 
++    # Check if this is a multi tracking task by checking for motion command.
++    is_multi_tracking_task = "motion" in cfg.env.commands and isinstance(
++            cfg.env.commands["motion"], MultiMotionCommandCfg
++            )
++    if is_multi_tracking_task:
++        motion_cmd = cfg.env.commands["motion"]
++        assert isinstance(motion_cmd, MultiMotionCommandCfg)
++        motion_cmd.motion_files = get_motion_files(cfg.motion_path)
++
+     # Enable NaN guard if requested.
+     if cfg.enable_nan_guard:
+         cfg.env.sim.nan_guard.enabled = True
+diff --git a/src/mjlab/tasks/tracking/.tracking_env_cfg.py.swp b/src/mjlab/tasks/tracking/.tracking_env_cfg.py.swp
+deleted file mode 100644
+index 8fc5f7d..0000000
+Binary files a/src/mjlab/tasks/tracking/.tracking_env_cfg.py.swp and /dev/null differ
+diff --git a/src/mjlab/tasks/tracking/__pycache__/tracking_env_cfg.cpython-313.pyc b/src/mjlab/tasks/tracking/__pycache__/tracking_env_cfg.cpython-313.pyc
+index 8e7f4da..3c84d52 100644
+Binary files a/src/mjlab/tasks/tracking/__pycache__/tracking_env_cfg.cpython-313.pyc and b/src/mjlab/tasks/tracking/__pycache__/tracking_env_cfg.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/config/g1/.__init__.py.swo b/src/mjlab/tasks/tracking/config/g1/.__init__.py.swo
+deleted file mode 100644
+index 0c29934..0000000
+Binary files a/src/mjlab/tasks/tracking/config/g1/.__init__.py.swo and /dev/null differ
+diff --git a/src/mjlab/tasks/tracking/config/g1/.env_cfgs.py.swo b/src/mjlab/tasks/tracking/config/g1/.env_cfgs.py.swo
+deleted file mode 100644
+index a32a327..0000000
+Binary files a/src/mjlab/tasks/tracking/config/g1/.env_cfgs.py.swo and /dev/null differ
+diff --git a/src/mjlab/tasks/tracking/config/g1/__init__.py b/src/mjlab/tasks/tracking/config/g1/__init__.py
+index 6249406..3d0df2a 100644
+--- a/src/mjlab/tasks/tracking/config/g1/__init__.py
++++ b/src/mjlab/tasks/tracking/config/g1/__init__.py
+@@ -2,6 +2,7 @@ from mjlab.tasks.registry import register_mjlab_task
+ from mjlab.tasks.tracking.rl import MotionTrackingOnPolicyRunner
+ 
+ from .env_cfgs import unitree_g1_flat_tracking_env_cfg
++from .env_cfgs import unitree_g1_flat_multi_motion_tracking_env_cfg
+ from .rl_cfg import unitree_g1_tracking_ppo_runner_cfg
+ 
+ register_mjlab_task(
+@@ -12,6 +13,14 @@ register_mjlab_task(
+     runner_cls=MotionTrackingOnPolicyRunner,
+ )
+ 
++register_mjlab_task(
++    task_id="Mjlab-Multi-Motion-Tracking-Flat-Unitree-G1",
++    env_cfg=unitree_g1_flat_multi_motion_tracking_env_cfg(),
++    play_env_cfg=unitree_g1_flat_multi_motion_tracking_env_cfg(play=True),
++    rl_cfg=unitree_g1_tracking_ppo_runner_cfg(),
++    runner_cls=MotionTrackingOnPolicyRunner,
++)
++
+ register_mjlab_task(
+     task_id="Mjlab-Tracking-Flat-Unitree-G1-No-State-Estimation",
+     env_cfg=unitree_g1_flat_tracking_env_cfg(has_state_estimation=False),
+diff --git a/src/mjlab/tasks/tracking/config/g1/__pycache__/__init__.cpython-313.pyc b/src/mjlab/tasks/tracking/config/g1/__pycache__/__init__.cpython-313.pyc
+index ae3cbcd..56a9b7a 100644
+Binary files a/src/mjlab/tasks/tracking/config/g1/__pycache__/__init__.cpython-313.pyc and b/src/mjlab/tasks/tracking/config/g1/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/config/g1/__pycache__/env_cfgs.cpython-313.pyc b/src/mjlab/tasks/tracking/config/g1/__pycache__/env_cfgs.cpython-313.pyc
+index 83c7695..c7a9c89 100644
+Binary files a/src/mjlab/tasks/tracking/config/g1/__pycache__/env_cfgs.cpython-313.pyc and b/src/mjlab/tasks/tracking/config/g1/__pycache__/env_cfgs.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/config/g1/__pycache__/rl_cfg.cpython-313.pyc b/src/mjlab/tasks/tracking/config/g1/__pycache__/rl_cfg.cpython-313.pyc
+index 36d25cb..ed330e1 100644
+Binary files a/src/mjlab/tasks/tracking/config/g1/__pycache__/rl_cfg.cpython-313.pyc and b/src/mjlab/tasks/tracking/config/g1/__pycache__/rl_cfg.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/config/g1/env_cfgs.py b/src/mjlab/tasks/tracking/config/g1/env_cfgs.py
+index 602b2f1..81b9f51 100644
+--- a/src/mjlab/tasks/tracking/config/g1/env_cfgs.py
++++ b/src/mjlab/tasks/tracking/config/g1/env_cfgs.py
+@@ -9,7 +9,9 @@ from mjlab.envs.mdp.actions import JointPositionActionCfg
+ from mjlab.managers.observation_manager import ObservationGroupCfg
+ from mjlab.sensor import ContactMatch, ContactSensorCfg
+ from mjlab.tasks.tracking.mdp import MotionCommandCfg
++from mjlab.tasks.tracking.mdp import MultiMotionCommandCfg
+ from mjlab.tasks.tracking.tracking_env_cfg import make_tracking_env_cfg
++from mjlab.tasks.tracking.tracking_multi_motion_env_cfg import make_multi_motion_tracking_env_cfg
+ 
+ 
+ def unitree_g1_flat_tracking_env_cfg(
+@@ -98,3 +100,90 @@ def unitree_g1_flat_tracking_env_cfg(
+         motion_cmd.sampling_mode = "start"
+ 
+     return cfg
++
++def unitree_g1_flat_multi_motion_tracking_env_cfg(
++    has_state_estimation: bool = True,
++    play: bool = False,
++) -> ManagerBasedRlEnvCfg:
++    """Create Unitree G1 flat terrain tracking configuration."""
++    cfg = make_multi_motion_tracking_env_cfg()
++
++    cfg.scene.entities = {"robot": get_g1_robot_cfg()}
++
++    self_collision_cfg = ContactSensorCfg(
++        name="self_collision",
++        primary=ContactMatch(mode="subtree", pattern="pelvis", entity="robot"),
++        secondary=ContactMatch(mode="subtree", pattern="pelvis", entity="robot"),
++        fields=("found", "force"),
++        reduce="none",
++        num_slots=1,
++        history_length=4,
++    )
++    cfg.scene.sensors = (self_collision_cfg,)
++
++    joint_pos_action = cfg.actions["joint_pos"]
++    assert isinstance(joint_pos_action, JointPositionActionCfg)
++    joint_pos_action.scale = G1_ACTION_SCALE
++
++    motion_cmd = cfg.commands["motion"]
++    assert isinstance(motion_cmd, MultiMotionCommandCfg)
++    motion_cmd.anchor_body_name = "torso_link"
++    motion_cmd.body_names = (
++        "pelvis",
++        "left_hip_roll_link",
++        "left_knee_link",
++        "left_ankle_roll_link",
++        "right_hip_roll_link",
++        "right_knee_link",
++        "right_ankle_roll_link",
++        "torso_link",
++        "left_shoulder_roll_link",
++        "left_elbow_link",
++        "left_wrist_yaw_link",
++        "right_shoulder_roll_link",
++        "right_elbow_link",
++        "right_wrist_yaw_link",
++    )
++
++    cfg.events["foot_friction"].params[
++        "asset_cfg"
++    ].geom_names = r"^(left|right)_foot[1-7]_collision$"
++    cfg.events["base_com"].params["asset_cfg"].body_names = ("torso_link",)
++
++    cfg.terminations["ee_body_pos"].params["body_names"] = (
++        "left_ankle_roll_link",
++        "right_ankle_roll_link",
++        "left_wrist_yaw_link",
++        "right_wrist_yaw_link",
++    )
++
++    cfg.viewer.body_name = "torso_link"
++
++    # Modify observations if we don't have state estimation.
++    if not has_state_estimation:
++        new_actor_terms = {
++            k: v
++            for k, v in cfg.observations["actor"].terms.items()
++            if k not in ["motion_anchor_pos_b", "base_lin_vel"]
++        }
++        cfg.observations["actor"] = ObservationGroupCfg(
++            terms=new_actor_terms,
++            concatenate_terms=True,
++            enable_corruption=True,
++        )
++
++    # Apply play mode overrides.
++    if play:
++        # Effectively infinite episode length.
++        cfg.episode_length_s = int(1e9)
++
++        cfg.observations["actor"].enable_corruption = False
++        cfg.events.pop("push_robot", None)
++
++        # Disable RSI randomization.
++        motion_cmd.pose_range = {}
++        motion_cmd.velocity_range = {}
++
++        motion_cmd.sampling_mode = "uniform"
++
++    return cfg
+diff --git a/src/mjlab/tasks/tracking/config/g1/rl_cfg.py b/src/mjlab/tasks/tracking/config/g1/rl_cfg.py
+index 3e1d85e..d05488c 100644
+--- a/src/mjlab/tasks/tracking/config/g1/rl_cfg.py
++++ b/src/mjlab/tasks/tracking/config/g1/rl_cfg.py
+@@ -42,5 +42,5 @@ def unitree_g1_tracking_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+         experiment_name="g1_tracking",
+         save_interval=500,
+         num_steps_per_env=24,
+-        max_iterations=2_000,
++        max_iterations=5000,
+     )
+diff --git a/src/mjlab/tasks/tracking/mdp/.commands.py.swp b/src/mjlab/tasks/tracking/mdp/.commands.py.swp
+deleted file mode 100644
+index 3975262..0000000
+Binary files a/src/mjlab/tasks/tracking/mdp/.commands.py.swp and /dev/null differ
+diff --git a/src/mjlab/tasks/tracking/mdp/__init__.py b/src/mjlab/tasks/tracking/mdp/__init__.py
+index fd0a633..5dce98d 100644
+--- a/src/mjlab/tasks/tracking/mdp/__init__.py
++++ b/src/mjlab/tasks/tracking/mdp/__init__.py
+@@ -1,6 +1,7 @@
+ from mjlab.envs.mdp import *  # noqa: F401, F403
+ 
+ from .commands import *  # noqa: F403
++from .commands_multi_motion import *
+ from .metrics import *  # noqa: F403
+ from .observations import *  # noqa: F403
+ from .rewards import *  # noqa: F403
+diff --git a/src/mjlab/tasks/tracking/mdp/__pycache__/__init__.cpython-313.pyc b/src/mjlab/tasks/tracking/mdp/__pycache__/__init__.cpython-313.pyc
+index 2acf862..1eec809 100644
+Binary files a/src/mjlab/tasks/tracking/mdp/__pycache__/__init__.cpython-313.pyc and b/src/mjlab/tasks/tracking/mdp/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/mdp/__pycache__/commands.cpython-313.pyc b/src/mjlab/tasks/tracking/mdp/__pycache__/commands.cpython-313.pyc
+index 90b59f9..d681cf0 100644
+Binary files a/src/mjlab/tasks/tracking/mdp/__pycache__/commands.cpython-313.pyc and b/src/mjlab/tasks/tracking/mdp/__pycache__/commands.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/mdp/__pycache__/commands_multi_motion.cpython-313.pyc b/src/mjlab/tasks/tracking/mdp/__pycache__/commands_multi_motion.cpython-313.pyc
+index 5fe9ba7..e2636bd 100644
+Binary files a/src/mjlab/tasks/tracking/mdp/__pycache__/commands_multi_motion.cpython-313.pyc and b/src/mjlab/tasks/tracking/mdp/__pycache__/commands_multi_motion.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/mdp/__pycache__/rewards.cpython-313.pyc b/src/mjlab/tasks/tracking/mdp/__pycache__/rewards.cpython-313.pyc
+index 2017786..b95047b 100644
+Binary files a/src/mjlab/tasks/tracking/mdp/__pycache__/rewards.cpython-313.pyc and b/src/mjlab/tasks/tracking/mdp/__pycache__/rewards.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/mdp/__pycache__/terminations.cpython-313.pyc b/src/mjlab/tasks/tracking/mdp/__pycache__/terminations.cpython-313.pyc
+index 268eb67..e20f294 100644
+Binary files a/src/mjlab/tasks/tracking/mdp/__pycache__/terminations.cpython-313.pyc and b/src/mjlab/tasks/tracking/mdp/__pycache__/terminations.cpython-313.pyc differ
+diff --git a/src/mjlab/tasks/tracking/mdp/commands.py b/src/mjlab/tasks/tracking/mdp/commands.py
+index ecd0258..eef815e 100644
+--- a/src/mjlab/tasks/tracking/mdp/commands.py
++++ b/src/mjlab/tasks/tracking/mdp/commands.py
+@@ -448,6 +448,7 @@ class MotionCommand(CommandTerm):
+             self.time_steps += 1
+         else:
+             self.time_steps[env_ids] += 1
++
+         wrap_ids = torch.where(self.time_steps >= self.motion.time_step_total)[0]
+         if wrap_ids.numel() > 0:
+             self._resample_command(wrap_ids)
+diff --git a/src/mjlab/tasks/tracking/mdp/commands_multi_motion.py b/src/mjlab/tasks/tracking/mdp/commands_multi_motion.py
+index 1743460..f2ffdaa 100644
+--- a/src/mjlab/tasks/tracking/mdp/commands_multi_motion.py
++++ b/src/mjlab/tasks/tracking/mdp/commands_multi_motion.py
+@@ -4,7 +4,7 @@ import copy
+ import math
+ import os
+ from dataclasses import dataclass, field
+-from typing import TYPE_CHECKING, Literal
++from typing import Literal
+ 
+ import numpy as np
+ import torch
+@@ -66,8 +66,7 @@ class MultiMotionLoader:
+             bav = torch.tensor(
+                 data["body_ang_vel_w"], dtype=torch.float32, device=device
+             )
+-
+-            joint_pos_list.append(jp)
++            joint_pos_list.append(jp) 
+             joint_vel_list.append(jv)
+             body_pos_w_list.append(bp)
+             body_quat_w_list.append(bq)
+@@ -118,11 +117,11 @@ class MultiMotionLoader:
+         return self._body_ang_vel_w[:, :, self._body_indexes]
+ 
+ 
+-class MotionCommand(CommandTerm):
+-    cfg: MotionCommandCfg
+-    _env: ManagerBasedRLEnv
++class MultiMotionCommand(CommandTerm):
++    cfg: MultiMotionCommandCfg
++    env: ManagerBasedRlEnv
+ 
+-    def __init__(self, cfg: MotionCommandCfg, env: ManagerBasedRLEnv):
++    def __init__(self, cfg: MultiMotionCommandCfg, env: ManagerBasedRlEnv):
+         super().__init__(cfg, env)
+ 
+         self.robot: Entity = env.scene[cfg.entity_name]
+@@ -217,6 +216,10 @@ class MotionCommand(CommandTerm):
+             self.num_envs, device=self.device
+         )
+ 
++        self._ghost_model = None
++        self._ghost_color = np.array(cfg.viz.ghost_color, dtype=np.float32)
++        self._pending_forward = False
++
+     @property
+     def command(self) -> torch.Tensor:
+         return torch.cat([self.joint_pos, self.joint_vel], dim=1)
+@@ -285,35 +288,35 @@ class MotionCommand(CommandTerm):
+ 
+     @property
+     def robot_body_pos_w(self) -> torch.Tensor:
+-        return self.robot.data.body_pos_w[:, self.body_indexes]
++        return self.robot.data.body_link_pos_w[:, self.body_indexes]
+ 
+     @property
+     def robot_body_quat_w(self) -> torch.Tensor:
+-        return self.robot.data.body_quat_w[:, self.body_indexes]
++        return self.robot.data.body_link_quat_w[:, self.body_indexes]
+ 
+     @property
+     def robot_body_lin_vel_w(self) -> torch.Tensor:
+-        return self.robot.data.body_lin_vel_w[:, self.body_indexes]
++        return self.robot.data.body_link_lin_vel_w[:, self.body_indexes]
+ 
+     @property
+     def robot_body_ang_vel_w(self) -> torch.Tensor:
+-        return self.robot.data.body_ang_vel_w[:, self.body_indexes]
++        return self.robot.data.body_link_ang_vel_w[:, self.body_indexes]
+ 
+     @property
+     def robot_anchor_pos_w(self) -> torch.Tensor:
+-        return self.robot.data.body_pos_w[:, self.robot_anchor_body_index]
++        return self.robot.data.body_link_pos_w[:, self.robot_anchor_body_index]
+ 
+     @property
+     def robot_anchor_quat_w(self) -> torch.Tensor:
+-        return self.robot.data.body_quat_w[:, self.robot_anchor_body_index]
++        return self.robot.data.body_link_quat_w[:, self.robot_anchor_body_index]
+ 
+     @property
+     def robot_anchor_lin_vel_w(self) -> torch.Tensor:
+-        return self.robot.data.body_lin_vel_w[:, self.robot_anchor_body_index]
++        return self.robot.data.body_link_lin_vel_w[:, self.robot_anchor_body_index]
+ 
+     @property
+     def robot_anchor_ang_vel_w(self) -> torch.Tensor:
+-        return self.robot.data.body_ang_vel_w[:, self.robot_anchor_body_index]
++        return self.robot.data.body_link_ang_vel_w[:, self.robot_anchor_body_index]
+ 
+     def _update_metrics(self):
+         self.metrics["error_anchor_pos"] = torch.norm(
+@@ -351,9 +354,6 @@ class MotionCommand(CommandTerm):
+         )
+ 
+     def _adaptive_sampling(self, env_ids: torch.Tensor):
+-        if len(env_ids) == 0:
+-            return
+-
+         episode_failed = self._env.termination_manager.terminated[env_ids]
+         # Clear failure histogram for the current update.
+         self._current_bin_failed.zero_()
+@@ -479,11 +479,9 @@ class MotionCommand(CommandTerm):
+ 
+         root_state = torch.cat([root_pos, root_ori, root_lin_vel, root_ang_vel], dim=-1)
+         self.robot.write_root_state_to_sim(root_state, env_ids=env_ids)
++        self.robot.reset(env_ids=env_ids)
+ 
+     def _resample_command(self, env_ids: torch.Tensor):
+-        if len(env_ids) == 0:
+-            return
+-
+         if self.cfg.sampling_mode == "start":
+             self.time_steps[env_ids] = 0
+         elif self.cfg.sampling_mode == "uniform":
+@@ -492,10 +490,10 @@ class MotionCommand(CommandTerm):
+             assert self.cfg.sampling_mode == "adaptive"
+             self._adaptive_sampling(env_ids)
+ 
+-        root_pos = self.body_pos_w[:, 0].clone()
+-        root_ori = self.body_quat_w[:, 0].clone()
+-        root_lin_vel = self.body_lin_vel_w[:, 0].clone()
+-        root_ang_vel = self.body_ang_vel_w[:, 0].clone()
++        root_pos = self.body_pos_w[env_ids, 0].clone()
++        root_ori = self.body_quat_w[env_ids, 0].clone()
++        root_lin_vel = self.body_lin_vel_w[env_ids, 0].clone()
++        root_ang_vel = self.body_ang_vel_w[env_ids, 0].clone()
+ 
+         range_list = [
+             self.cfg.pose_range.get(key, (0.0, 0.0))
+@@ -505,12 +503,11 @@ class MotionCommand(CommandTerm):
+         rand_samples = sample_uniform(
+             ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=self.device
+         )
+-        root_pos[env_ids] += rand_samples[:, 0:3]
++        root_pos += rand_samples[:, 0:3]
+         orientations_delta = quat_from_euler_xyz(
+             rand_samples[:, 3], rand_samples[:, 4], rand_samples[:, 5]
+         )
+-        root_ori[env_ids] = quat_mul(orientations_delta, root_ori[env_ids])
+-
++        root_ori = quat_mul(orientations_delta, root_ori)
+         range_list = [
+             self.cfg.velocity_range.get(key, (0.0, 0.0))
+             for key in ["x", "y", "z", "roll", "pitch", "yaw"]
+@@ -519,21 +516,19 @@ class MotionCommand(CommandTerm):
+         rand_samples = sample_uniform(
+             ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=self.device
+         )
+-        root_lin_vel[env_ids] += rand_samples[:, :3]
+-        root_ang_vel[env_ids] += rand_samples[:, 3:]
++        root_lin_vel += rand_samples[:, :3]
++        root_ang_vel += rand_samples[:, 3:]
+ 
+-        joint_pos = self.joint_pos.clone()
+-        joint_vel = self.joint_vel.clone()
++        joint_pos = self.joint_pos[env_ids].clone()
++        joint_vel = self.joint_vel[env_ids]
+ 
+         joint_pos += sample_uniform(
+-            *self.cfg.joint_position_range, joint_pos.shape, joint_pos.device
+-        )
+-        soft_joint_pos_limits = self.robot.data.soft_joint_pos_limits[env_ids]
+-        joint_pos[env_ids] = torch.clip(
+-            joint_pos[env_ids],
+-            soft_joint_pos_limits[:, :, 0],
+-            soft_joint_pos_limits[:, :, 1],
++            lower=self.cfg.joint_position_range[0],
++            upper=self.cfg.joint_position_range[1],
++            size=joint_pos.shape,
++            device=joint_pos.device,  # type: ignore
+         )
++
+         self._write_reference_state_to_sim(
+             env_ids,
+             root_pos,
+@@ -543,6 +538,7 @@ class MotionCommand(CommandTerm):
+             joint_pos,
+             joint_vel,
+         )
++        self._pending_forward = True
+ 
+     def update_relative_body_poses(self) -> None:
+         """Recompute ``body_pos_relative_w`` and ``body_quat_relative_w``.
+@@ -591,7 +587,7 @@ class MotionCommand(CommandTerm):
+ 
+         wrap_ids = torch.where(self.time_steps >= self.motion_length)[0]
+         if wrap_ids.numel() > 0:
+-            self._resample_command(env_ids)
++            self._resample_command(wrap_ids)
+ 
+         # _resample_command writes qpos/qvel but does not refresh derived
+         # quantities; forward() so update_relative_body_poses reads the
+@@ -611,7 +607,7 @@ class MotionCommand(CommandTerm):
+                 self.cfg.adaptive_alpha * self._current_bin_failed
+                 + (1 - self.cfg.adaptive_alpha) * self.bin_failed_count
+             )
+-        self._current_bin_failed.zero()
++        self._current_bin_failed.zero_()
+ 
+     def _debug_vis_impl(self, visualizer: DebugVisualizer) -> None:
+         """Draw ghost robot or frames based on visualization mode."""
+@@ -780,8 +776,8 @@ class MotionCommand(CommandTerm):
+ 
+ 
+ @dataclass(kw_only=True)
+-class MotionCommandCfg(CommandTermCfg):
+-    motion_file: str
++class MultiMotionCommandCfg(CommandTermCfg):
++    motion_files: list[str]
+     anchor_body_name: str
+     body_names: tuple[str, ...]
+     entity_name: str
+@@ -801,5 +797,5 @@ class MotionCommandCfg(CommandTermCfg):
+ 
+     viz: VizCfg = field(default_factory=VizCfg)
+ 
+-    def build(self, env: ManagerBasedRlEnv) -> MotionCommand:
+-        return MotionCommand(self, env)
++    def build(self, env: ManagerBasedRlEnv) -> MultiMotionCommand:
++        return MultiMotionCommand(self, env)
+diff --git a/src/mjlab/tasks/tracking/tracking_env_cfg.py b/src/mjlab/tasks/tracking/tracking_env_cfg.py
+index 8c68f27..3f73a11 100644
+--- a/src/mjlab/tasks/tracking/tracking_env_cfg.py
++++ b/src/mjlab/tasks/tracking/tracking_env_cfg.py
+@@ -303,7 +303,7 @@ def make_tracking_env_cfg() -> ManagerBasedRlEnvCfg:
+         ),
+         sim=SimulationCfg(
+             nconmax=35,
+-            njmax=250,
++            njmax=500,
+             mujoco=MujocoCfg(
+                 timestep=0.005,
+                 iterations=10,
+diff --git a/wandb/debug-internal.log b/wandb/debug-internal.log
+index 6ef73fa..7a713ca 120000
+--- a/wandb/debug-internal.log
++++ b/wandb/debug-internal.log
+@@ -1 +1 @@
+-run-20260831_233221-9511mdq0/logs/debug-internal.log
+\ No newline at end of file
++run-20260906_034036-4azg62rg/logs/debug-internal.log
+\ No newline at end of file
+diff --git a/wandb/debug.log b/wandb/debug.log
+index 99e124c..ada6cb7 120000
+--- a/wandb/debug.log
++++ b/wandb/debug.log
+@@ -1 +1 @@
+-run-20260831_233221-9511mdq0/logs/debug.log
+\ No newline at end of file
++run-20260906_034036-4azg62rg/logs/debug.log
+\ No newline at end of file
+diff --git a/wandb/latest-run b/wandb/latest-run
+index 662c7fd..fcba1cc 120000
+--- a/wandb/latest-run
++++ b/wandb/latest-run
+@@ -1 +1 @@
+-run-20260831_233221-9511mdq0
+\ No newline at end of file
++run-20260906_034036-4azg62rg
+\ No newline at end of file
