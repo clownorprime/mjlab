@@ -1,17 +1,28 @@
 """Unitree G1 flat tracking environment configurations."""
 
+from mjlab.asset_zoo.football import get_ball_cfg
 from mjlab.asset_zoo.robots import (
     G1_ACTION_SCALE,
     get_g1_robot_cfg,
 )
 from mjlab.envs import ManagerBasedRlEnvCfg
+from mjlab.envs.mdp import dr
 from mjlab.envs.mdp.actions import JointPositionActionCfg
-from mjlab.managers.observation_manager import ObservationGroupCfg
+from mjlab.managers.event_manager import EventTermCfg
+from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
+from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
-from mjlab.tasks.tracking.mdp import MotionCommandCfg
-from mjlab.tasks.tracking.mdp import MultiMotionCommandCfg
+from mjlab.tasks.tracking import mdp
+from mjlab.tasks.tracking.mdp import (
+    MotionCommandCfg,
+    MultiMotionCommandCfg,
+    MultiMotionSoccerCommandCfg,
+)
 from mjlab.tasks.tracking.tracking_env_cfg import make_tracking_env_cfg
-from mjlab.tasks.tracking.tracking_multi_motion_env_cfg import make_multi_motion_tracking_env_cfg
+from mjlab.tasks.tracking.tracking_multi_motion_env_cfg import (
+    make_multi_motion_tracking_env_cfg,
+)
+from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
 
 def unitree_g1_flat_tracking_env_cfg(
@@ -101,12 +112,14 @@ def unitree_g1_flat_tracking_env_cfg(
 
     return cfg
 
+
 def unitree_g1_flat_multi_motion_tracking_env_cfg(
     has_state_estimation: bool = True,
     play: bool = False,
+    motion_command_cfg_type: type[MultiMotionCommandCfg] = MultiMotionCommandCfg,
 ) -> ManagerBasedRlEnvCfg:
     """Create Unitree G1 flat terrain tracking configuration."""
-    cfg = make_multi_motion_tracking_env_cfg()
+    cfg = make_multi_motion_tracking_env_cfg(motion_command_cfg_type)
 
     cfg.scene.entities = {"robot": get_g1_robot_cfg()}
 
@@ -187,3 +200,4 @@ def unitree_g1_flat_multi_motion_tracking_env_cfg(
         motion_cmd.sampling_mode = "uniform"
 
     return cfg
+

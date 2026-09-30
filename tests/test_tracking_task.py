@@ -5,7 +5,11 @@ import pytest
 from mjlab.asset_zoo.robots import G1_ACTION_SCALE
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.tasks.registry import list_tasks, load_env_cfg
-from mjlab.tasks.tracking.mdp import MotionCommandCfg
+from mjlab.tasks.tracking.mdp import (
+    MotionCommandCfgBase,
+    MultiMotionSoccerCommandCfg,
+    commands_multi_motion_soccer,
+)
 
 
 @pytest.fixture(scope="module")
@@ -21,16 +25,40 @@ def g1_tracking_task_ids(tracking_task_ids: list[str]) -> list[str]:
 
 
 def test_tracking_tasks_have_motion_command(tracking_task_ids: list[str]) -> None:
-    """All tracking tasks should have a 'motion' command of type MotionCommandCfg."""
+    """All tracking tasks should have a motion command config."""
     for task_id in tracking_task_ids:
         cfg = load_env_cfg(task_id)
 
         assert "motion" in cfg.commands, f"Task {task_id} missing 'motion' command"
 
         motion_cmd = cfg.commands["motion"]
-        assert isinstance(motion_cmd, MotionCommandCfg), (
-            f"Task {task_id} motion command is not MotionCommandCfg"
+        assert isinstance(motion_cmd, MotionCommandCfgBase), (
+            f"Task {task_id} motion command is not a tracking command config"
         )
+
+
+def test_soccer_command_cfg_builds_soccer_command(monkeypatch) -> None:
+    cfg = MultiMotionSoccerCommandCfg(
+        entity_name="robot",
+        resampling_time_range=(1.0, 1.0),
+        motion_files=["motion.npz"],
+        anchor_body_name="torso_link",
+        body_names=("torso_link",),
+    )
+    expected = object()
+    monkeypatch.setattr(
+        commands_multi_motion_soccer,
+        "MotionSoccerCommand",
+        lambda cfg, env: expected,
+    )
+
+    assert cfg.build(object()) is expected
+
+
+def test_soccer_tracking_task_uses_specialized_command_cfg() -> None:
+    cfg = load_env_cfg("Mjlab-Tracking-Flat-Unitree-G1-Soccer-Destination")
+
+    assert isinstance(cfg.commands["motion"], MultiMotionSoccerCommandCfg)
 
 
 def test_tracking_tasks_have_self_collision_sensor(
@@ -83,7 +111,7 @@ def test_tracking_play_disables_rsi_randomization() -> None:
         cfg = load_env_cfg(task_id, play=True)
 
         motion_cmd = cfg.commands["motion"]
-        assert isinstance(motion_cmd, MotionCommandCfg), (
+        assert isinstance(motion_cmd, MotionCommandCfgBase), (
             f"Task {task_id} (play mode) motion command is not MotionCommandCfg"
         )
 
@@ -108,7 +136,7 @@ def test_tracking_play_uses_start_sampling_mode() -> None:
         cfg = load_env_cfg(task_id, play=True)
 
         motion_cmd = cfg.commands["motion"]
-        assert isinstance(motion_cmd, MotionCommandCfg), (
+        assert isinstance(motion_cmd, MotionCommandCfgBase), (
             f"Task {task_id} (play mode) motion command is not MotionCommandCfg"
         )
 

@@ -1,6 +1,6 @@
 """Script to train RL agent with RSL-RL."""
 
-
+import glob
 import logging
 import os
 import sys
@@ -15,21 +15,25 @@ from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
 from mjlab.rl import MjlabOnPolicyRunner, RslRlBaseRunnerCfg, RslRlVecEnvWrapper
 from mjlab.scripts._cli import maybe_print_top_level_help
 from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg, load_runner_cls
-from mjlab.tasks.tracking.mdp import MotionCommandCfg, MultiMotionCommandCfg
+from mjlab.tasks.tracking.mdp import (
+    MotionCommandCfg,
+    MotionCommandCfgBase,
+    MultiMotionCommandCfg,
+)
 from mjlab.utils.gpu import select_gpus
 from mjlab.utils.os import dump_yaml, get_checkpoint_path, get_wandb_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wandb import add_wandb_tags
 from mjlab.utils.wrappers import VideoRecorder
-import glob
+
 
 def get_motion_files(motion_path: str) -> list[str]:
     """
     Get a list of motion files.
-    
+
     Args:
         motion_path: File path or directory path.
-        
+
     Returns:
         List of motion file paths.
     """
@@ -76,6 +80,7 @@ class TrainConfig:
 
 
 def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
+    print(f"cfg: {cfg}")
     cuda_visible = os.environ.get("CUDA_VISIBLE_DEVICES", "")
     if cuda_visible == "":
         device = "cpu"
@@ -100,10 +105,10 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
     registry_name: str | None = None
 
     # Check if this is a tracking task by checking for motion command.
-    is_tracking_task = "motion" in cfg.env.commands and isinstance(
-        cfg.env.commands["motion"], MotionCommandCfg
-    )
-    if is_tracking_task:
+    motion_cmd_cfg = cfg.env.commands.get("motion")
+    is_tracking_task = isinstance(motion_cmd_cfg, MotionCommandCfgBase)
+    is_single_tracking_task = isinstance(motion_cmd_cfg, MotionCommandCfg)
+    if is_single_tracking_task:
         motion_cmd = cfg.env.commands["motion"]
         assert isinstance(motion_cmd, MotionCommandCfg)
 
@@ -119,7 +124,7 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
 
             api = wandb.Api()
             artifact = api.artifact(registry_name)
-            motion_cmd.motion_file = str(Path(artifact.download()) / "motion.npz")
+            motion_cmd.set_motion_files([str(Path(artifact.download()) / "motion.npz")])
         else:
             raise ValueError(
                 "For tracking tasks, provide either:\n"
@@ -128,13 +133,14 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
             )
 
     # Check if this is a multi tracking task by checking for motion command.
-    is_multi_tracking_task = "motion" in cfg.env.commands and isinstance(
-            cfg.env.commands["motion"], MultiMotionCommandCfg
-            )
+    is_multi_tracking_task = isinstance(motion_cmd_cfg, MultiMotionCommandCfg)
+    print(f"is_multi_tracking_task: {is_multi_tracking_task}")
     if is_multi_tracking_task:
         motion_cmd = cfg.env.commands["motion"]
         assert isinstance(motion_cmd, MultiMotionCommandCfg)
-        motion_cmd.motion_files = get_motion_files(cfg.motion_path)
+        if cfg.motion_path is None:
+            raise ValueError("Multi-motion tracking tasks require --motion-path")
+        motion_cmd.set_motion_files(get_motion_files(cfg.motion_path))
 
     # Enable NaN guard if requested.
     if cfg.enable_nan_guard:

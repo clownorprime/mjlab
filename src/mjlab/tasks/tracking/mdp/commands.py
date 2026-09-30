@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import math
+from abc import abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
@@ -640,8 +641,7 @@ class MotionCommand(CommandTerm):
 
 
 @dataclass(kw_only=True)
-class MotionCommandCfg(CommandTermCfg):
-    motion_file: str
+class MotionCommandCfgBase(CommandTermCfg):
     anchor_body_name: str
     body_names: tuple[str, ...]
     entity_name: str
@@ -660,6 +660,19 @@ class MotionCommandCfg(CommandTermCfg):
         ghost_color: tuple[float, float, float, float] = (0.5, 0.7, 0.5, 0.5)
 
     viz: VizCfg = field(default_factory=VizCfg)
+
+    @abstractmethod
+    def set_motion_files(self, motion_files: list[str]) -> None: ...
+
+
+@dataclass(kw_only=True)
+class MotionCommandCfg(MotionCommandCfgBase):
+    motion_file: str
+
+    def set_motion_files(self, motion_files: list[str]) -> None:
+        if len(motion_files) != 1:
+            raise ValueError("MotionCommandCfg requires exactly one motion file")
+        self.motion_file = motion_files[0]
 
     def build(self, env: ManagerBasedRlEnv) -> MotionCommand:
         return MotionCommand(self, env)

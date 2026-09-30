@@ -37,7 +37,9 @@ VELOCITY_RANGE = {
 }
 
 
-def make_multi_motion_tracking_env_cfg() -> ManagerBasedRlEnvCfg:
+def make_multi_motion_tracking_env_cfg(
+    motion_command_cfg_type: type[MultiMotionCommandCfg] = MultiMotionCommandCfg,
+) -> ManagerBasedRlEnvCfg:
     """Create base tracking task configuration."""
 
     ##
@@ -137,7 +139,7 @@ def make_multi_motion_tracking_env_cfg() -> ManagerBasedRlEnvCfg:
     ##
 
     commands: dict[str, CommandTermCfg] = {
-        "motion": MultiMotionCommandCfg(
+        "motion": motion_command_cfg_type(
             entity_name="robot",
             resampling_time_range=(1.0e9, 1.0e9),
             debug_vis=True,
@@ -152,7 +154,7 @@ def make_multi_motion_tracking_env_cfg() -> ManagerBasedRlEnvCfg:
             velocity_range=VELOCITY_RANGE,
             joint_position_range=(-0.1, 0.1),
             # Override in robot cfg.
-            motion_files="",
+            motion_files=[],
             anchor_body_name="",
             body_names=(),
         )

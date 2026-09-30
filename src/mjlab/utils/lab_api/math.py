@@ -672,7 +672,7 @@ def quat_apply(quat: torch.Tensor, vec: torch.Tensor) -> torch.Tensor:
     return (vec + quat[:, 0:1] * t + xyz.cross(t, dim=-1)).view(shape)
 
 
-@torch.jit.script
+#@torch.jit.script
 def quat_apply_inverse(quat: torch.Tensor, vec: torch.Tensor) -> torch.Tensor:
     """Apply an inverse quaternion rotation to a vector.
 

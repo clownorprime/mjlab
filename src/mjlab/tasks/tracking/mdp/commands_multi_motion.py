@@ -3,13 +3,18 @@ from __future__ import annotations
 import copy
 import math
 import os
-from dataclasses import dataclass, field
-from typing import Literal
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import torch
+import viser
 
-from mjlab.managers import CommandTerm, CommandTermCfg
+from mjlab.entity import Entity
+from mjlab.envs import ManagerBasedRlEnv
+from mjlab.managers import CommandTerm
+from mjlab.tasks.tracking.mdp.commands import MotionCommandCfgBase
 from mjlab.utils.lab_api.math import (
     matrix_from_quat,
     quat_apply,
@@ -21,14 +26,6 @@ from mjlab.utils.lab_api.math import (
     yaw_quat,
 )
 from mjlab.viewer.debug_visualizer import DebugVisualizer
-
-from collections.abc import Callable
-from typing import Any
-
-import viser
-
-from mjlab.entity import Entity
-from mjlab.envs import ManagerBasedRlEnv
 
 _DESIRED_FRAME_COLORS = ((1.0, 0.5, 0.5), (0.5, 1.0, 0.5), (0.5, 0.5, 1.0))
 
@@ -66,7 +63,7 @@ class MultiMotionLoader:
             bav = torch.tensor(
                 data["body_ang_vel_w"], dtype=torch.float32, device=device
             )
-            joint_pos_list.append(jp) 
+            joint_pos_list.append(jp)
             joint_vel_list.append(jv)
             body_pos_w_list.append(bp)
             body_quat_w_list.append(bq)
@@ -137,9 +134,7 @@ class MultiMotionCommand(CommandTerm):
             device=self.device,
         )
 
-        self.motion = MultiMotionLoader(
-            self.cfg.motion_files, self.body_indexes, device=self.device
-        )
+        self.motion = self._create_motion_loader()
 
         self.time_steps = torch.zeros(
             self.num_envs, dtype=torch.long, device=self.device
@@ -219,6 +214,11 @@ class MultiMotionCommand(CommandTerm):
         self._ghost_model = None
         self._ghost_color = np.array(cfg.viz.ghost_color, dtype=np.float32)
         self._pending_forward = False
+
+    def _create_motion_loader(self) -> MultiMotionLoader:
+        return MultiMotionLoader(
+            self.cfg.motion_files, self.body_indexes, device=self.device
+        )
 
     @property
     def command(self) -> torch.Tensor:
@@ -776,26 +776,11 @@ class MultiMotionCommand(CommandTerm):
 
 
 @dataclass(kw_only=True)
-class MultiMotionCommandCfg(CommandTermCfg):
+class MultiMotionCommandCfg(MotionCommandCfgBase):
     motion_files: list[str]
-    anchor_body_name: str
-    body_names: tuple[str, ...]
-    entity_name: str
-    pose_range: dict[str, tuple[float, float]] = field(default_factory=dict)
-    velocity_range: dict[str, tuple[float, float]] = field(default_factory=dict)
-    joint_position_range: tuple[float, float] = (-0.52, 0.52)
-    adaptive_kernel_size: int = 1
-    adaptive_lambda: float = 0.8
-    adaptive_uniform_ratio: float = 0.1
-    adaptive_alpha: float = 0.001
-    sampling_mode: Literal["adaptive", "uniform", "start"] = "adaptive"
 
-    @dataclass
-    class VizCfg:
-        mode: Literal["ghost", "frames"] = "ghost"
-        ghost_color: tuple[float, float, float, float] = (0.5, 0.7, 0.5, 0.5)
-
-    viz: VizCfg = field(default_factory=VizCfg)
+    def set_motion_files(self, motion_files: list[str]) -> None:
+        self.motion_files = motion_files
 
     def build(self, env: ManagerBasedRlEnv) -> MultiMotionCommand:
         return MultiMotionCommand(self, env)
