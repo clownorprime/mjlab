@@ -29,12 +29,11 @@ def _add_goal_entities(cfg: ManagerBasedRlEnvCfg) -> None:
     def goal_spec() -> mujoco.MjSpec:
         spec = mujoco.MjSpec()
         body = spec.worldbody.add_body(name="goal")
-        body.add_freejoint(name="goal_joint")
 
         rgba = (1.0, 1.0, 1.0, 1.0)
         radius = 0.04
-        width = 3.0
-        height = 2.0
+        width = 2.0
+        height = 1.0
 
         for name, x in (("left_post", -width / 2), ("right_post", width / 2)):
             body.add_geom(
@@ -59,7 +58,9 @@ def _add_goal_entities(cfg: ManagerBasedRlEnvCfg) -> None:
         return spec
 
     cfg.scene.entities["goal"] = EntityCfg(
-        init_state=EntityCfg.InitialStateCfg(pos=(0.0, 0.0, 0.0)),
+        # Lift the capsule bottoms to the ground plane. Fixed-base entities are
+        # automatically wrapped as mocap bodies by Entity.
+        init_state=EntityCfg.InitialStateCfg(pos=(0.0, 0.0, 0.04)),
         spec_fn=goal_spec,
     )
     cfg.events["reset_goal"] = EventTermCfg(
@@ -191,23 +192,20 @@ def _add_ball_rewards(cfg: ManagerBasedRlEnvCfg) -> None:
     cfg.rewards["motion_body_ang_vel"].weight = 0.8
 
     cfg.rewards["foot_pos"] = RewardTermCfg(
-            func=mdp.motion_relative_foot_position_error_exp,
-            weight=1.0,
-            params={
-                "command_name": "motion",
-                "std": 0.3,
-                "foot_body_names": ("left_ankle_roll_link", "right_ankle_roll_link")
-            }
-        )
+        func=mdp.motion_relative_foot_position_error_exp,
+        weight=1.0,
+        params={
+            "command_name": "motion",
+            "std": 0.3,
+            "foot_body_names": ("left_ankle_roll_link", "right_ankle_roll_link"),
+        },
+    )
 
     cfg.rewards["target_point_proximity"] = RewardTermCfg(
-            func=mdp.target_point_proximity,
-            weight=1.0,
-            params={
-                "command_name": "motion",
-                "std": 4.0
-                }
-            )
+        func=mdp.target_point_proximity,
+        weight=1.0,
+        params={"command_name": "motion", "std": 4.0},
+    )
 
     cfg.rewards["target_point_contact"] = RewardTermCfg(
         func=mdp.target_point_contact,
@@ -308,10 +306,10 @@ def unitree_g1_flat_soccer_stage_ii_tracking_env_cfg(
     )
     cfg.commands["motion"].enable_soccer_ball_init_vel = True
     cfg.commands["motion"].soccer_ball_init_lin_vel_range = {
-            "x": (-0.3, 0.3),
-            "y": (-0.3, 0.3),
-            "z": (0.0, 0.0)
-            }
+        "x": (-0.3, 0.3),
+        "y": (-0.3, 0.3),
+        "z": (0.0, 0.0),
+    }
 
     _add_ball_entities(cfg)
     _add_ball_events(cfg)
@@ -320,10 +318,11 @@ def unitree_g1_flat_soccer_stage_ii_tracking_env_cfg(
     _add_goal_observations(cfg, has_goal=False)
     return cfg
 
+
 def unitree_g1_flat_soccer_stage_iii_tracking_env_cfg(
-        has_state_estimation: bool = True,
-        play: bool = False,
-        ) -> ManagerBasedRlEnvCfg:
+    has_state_estimation: bool = True,
+    play: bool = False,
+) -> ManagerBasedRlEnvCfg:
     cfg = unitree_g1_flat_multi_motion_tracking_env_cfg(
         has_state_estimation=has_state_estimation,
         play=play,
@@ -331,12 +330,13 @@ def unitree_g1_flat_soccer_stage_iii_tracking_env_cfg(
     )
     cfg.commands["motion"].enable_soccer_ball_init_vel = True
     cfg.commands["motion"].soccer_ball_init_lin_vel_range = {
-            "x": (-0.3, 0.3),
-            "y": (-0.3, 0.3),
-            "z": (0.0, 0.0)
-            }
+        "x": (-0.1, 0.1),
+        "y": (0, 0.3),
+        "z": (0.0, 0.0),
+    }
 
-    cfg.commands["motion"].goal_center_range = ((-2, 2), (3, 10))
+    # Goal offset in the robot frame: forward 5-10 m, lateral -2 to 2 m.
+    cfg.commands["motion"].goal_center_range = ((5, 10), (-3, 3))
     _add_ball_entities(cfg)
     _add_ball_events(cfg)
     _add_ball_rewards(cfg)

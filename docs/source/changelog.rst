@@ -66,6 +66,8 @@ Added
 Changed
 ^^^^^^^
 
+- Made the soccer goal a fixed-base mocap entity so the visual-only frame does
+  not fall under gravity.
 - Tracking command configs now share common fields and can specialize command
   construction through ``build()``, including multi-motion soccer commands.
 - Bumped ``mujoco`` and ``mujoco-warp`` from 3.10 to 3.11, and regenerated the

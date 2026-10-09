@@ -9,7 +9,7 @@ from mjlab.tasks.tracking.mdp.commands_multi_motion_soccer import (
     MotionSoccerCommand,
     MultiMotionSoccerCommandCfg,
 )
-from mjlab.utils.lab_api.math import sample_uniform
+from mjlab.utils.lab_api.math import quat_apply, sample_uniform
 
 
 class MotionSoccerAndGoalCommand(MotionSoccerCommand):
@@ -42,21 +42,32 @@ class MotionSoccerAndGoalCommand(MotionSoccerCommand):
     def _resample_command(self, env_ids: torch.Tensor) -> None:
         super()._resample_command(env_ids)
 
-        ball_pos = self.target_point_pos[env_ids, :2]
         ranges = self.cfg.goal_center_range
         lower = torch.tensor(
-            [ranges[0][0], ranges[1][0]], device=self.device, dtype=ball_pos.dtype
+            [ranges[0][0], ranges[1][0]],
+            device=self.device,
+            dtype=self.goal_center.dtype,
         )
         upper = torch.tensor(
-            [ranges[0][1], ranges[1][1]], device=self.device, dtype=ball_pos.dtype
+            [ranges[0][1], ranges[1][1]],
+            device=self.device,
+            dtype=self.goal_center.dtype,
         )
-        offset = sample_uniform(lower, upper, (len(env_ids), 2), device=self.device)
-        self.goal_center[env_ids, :2] = ball_pos + offset
-        self.goal_center[env_ids, 2] = self.goal.data.default_root_state[env_ids, 2]
+        local_xy = sample_uniform(lower, upper, (len(env_ids), 2), device=self.device)
+        local_offset = torch.zeros(
+            (len(env_ids), 3), dtype=local_xy.dtype, device=self.device
+        )
+        local_offset[:, :2] = local_xy
+        self.goal_center[env_ids] = local_offset
 
-        root_state = self.goal.data.default_root_state[env_ids].clone()
-        root_state[:, :3] = self.goal_center[env_ids] + self._env.scene.env_origins[env_ids]
-        self.goal.write_root_state_to_sim(root_state, env_ids)
+        robot_pos_w = self.robot.data.root_link_pos_w[env_ids]
+        robot_quat_w = self.robot.data.root_link_quat_w[env_ids]
+        goal_pos_w = robot_pos_w + quat_apply(robot_quat_w, local_offset)
+        goal_pos_w[:, 2] = self.goal.data.default_root_state[env_ids, 2]
+
+        goal_pose = self.goal.data.default_root_state[env_ids].clone()
+        goal_pose[:, :3] = goal_pos_w
+        self.goal.write_mocap_pose_to_sim(goal_pose, env_ids)
         self.score_goal_success[env_ids] = 0.0
 
 
@@ -70,5 +81,3 @@ class MultiMotionSoccerAndGoalCommandCfg(MultiMotionSoccerCommandCfg):
 
     def build(self, env: ManagerBasedRlEnv) -> MotionSoccerAndGoalCommand:
         return MotionSoccerAndGoalCommand(self, env)
-
-
