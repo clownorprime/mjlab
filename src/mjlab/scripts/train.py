@@ -196,6 +196,7 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
     env_cfg = asdict(cfg.env)
 
     runner_cls = load_runner_cls(task_id)
+    print(f"runner_cls: {runner_cls}")
     if runner_cls is None:
         runner_cls = MjlabOnPolicyRunner
 

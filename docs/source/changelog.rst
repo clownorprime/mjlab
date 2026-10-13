@@ -30,6 +30,8 @@ Upcoming version (not yet released)
 Added
 ^^^^^
 
+- Added a G1 flat terrain velocity task with AMP observations, expert motion
+  loading, and discriminator rewards through RSL-RL.
 - Added ``GeomCfg``, exposed as the ``geoms`` field on ``EntityCfg``, a spec
   editor that matches geoms by name and patches their attributes. Supports
   ``group`` (so a geom can collide without being drawn) and all collision
@@ -91,6 +93,8 @@ Changed
 Fixed
 ^^^^^
 
+- Constrained setuptools to versions below 82 so TensorBoard 2.20 can import
+  ``pkg_resources`` and start successfully.
 - The Viser motion scrubber's Start Here button no longer computes relative
   body poses from stale pre-scrub kinematics, which could spuriously
   terminate the episode on the next step.

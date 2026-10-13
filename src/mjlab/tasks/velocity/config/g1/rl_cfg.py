@@ -1,10 +1,43 @@
 """RL configuration for Unitree G1 velocity task."""
 
+from dataclasses import dataclass, field
+from pathlib import Path
+
 from mjlab.rl import (
     RslRlModelCfg,
     RslRlOnPolicyRunnerCfg,
     RslRlPpoAlgorithmCfg,
 )
+
+from .amp_env_cfgs import AMP_ANCHOR_NAME, AMP_BODY_NAMES
+
+
+@dataclass
+class G1AmpRunnerCfg(RslRlOnPolicyRunnerCfg):
+    amp: dict = field(default_factory=dict)
+
+
+def unitree_g1_amp_ppo_runner_cfg() -> G1AmpRunnerCfg:
+    """Configure expert motion loading and AMP discriminator training."""
+    base = unitree_g1_ppo_runner_cfg()
+    base.algorithm.class_name = "mjlab.rl.amp:AMPPPO"
+    base.experiment_name = "g1_amp_velocity"
+    return G1AmpRunnerCfg(
+        **{
+            name: getattr(base, name)
+            for name in RslRlOnPolicyRunnerCfg.__dataclass_fields__
+        },
+        amp={
+            "motion_file": str(
+                Path(__file__).resolve().parents[6] / "motions" / "mjlab-amp" / "npz"
+            ),
+            "body_names": AMP_BODY_NAMES,
+            "anchor_name": AMP_ANCHOR_NAME,
+            "hidden_dims": (1024, 512, 256),
+            "reward_coef": 0.1,
+            "task_reward_lerp": 0.75,
+        },
+    )
 
 
 def unitree_g1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
