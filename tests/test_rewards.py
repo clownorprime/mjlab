@@ -365,3 +365,34 @@ def test_joint_torques_l2_all_actuators(mock_env):
     # All actuators: 1^2 + 2^2 + 3^2 = 14.0
     expected = torch.full((4,), 14.0)
     assert torch.allclose(result, expected)
+
+
+@pytest.mark.parametrize("scale_by_dt", [True, False])
+def test_step_reward_contributions_match_total_and_survive_reset(mock_env, scale_by_dt):
+    manager = RewardManager(
+        {
+            "positive": RewardTermCfg(
+                func=lambda env: torch.ones(env.num_envs), weight=2
+            ),
+            "negative": RewardTermCfg(
+                func=lambda env: torch.ones(env.num_envs), weight=-0.5
+            ),
+            "disabled": RewardTermCfg(
+                func=lambda env: torch.ones(env.num_envs), weight=0
+            ),
+        },
+        mock_env,
+        scale_by_dt=scale_by_dt,
+    )
+    total = manager.compute(dt=0.02).clone()
+    terms = manager.get_step_rewards()
+    torch.testing.assert_close(torch.stack(list(terms.values())).sum(0), total)
+    expected = 2.0 * (0.02 if scale_by_dt else 1.0)
+    torch.testing.assert_close(
+        terms["positive"], torch.full((mock_env.num_envs,), expected)
+    )
+    manager.reset()
+    manager.compute(dt=0.04)
+    torch.testing.assert_close(
+        terms["positive"], torch.full((mock_env.num_envs,), expected)
+    )

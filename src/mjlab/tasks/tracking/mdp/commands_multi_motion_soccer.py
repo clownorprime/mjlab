@@ -363,7 +363,6 @@ class MotionSoccerCommand(MultiMotionCommand):
             )
         else:
             ball_lin_vel = ball_pos.new_zeros((ids.numel(), 3))
-        print(f"ball_lin_vel: {ball_lin_vel}")
         
         # Set angular velocity to zero.
         ball_ang_vel = ball_pos.new_zeros((ids.numel(), 3))

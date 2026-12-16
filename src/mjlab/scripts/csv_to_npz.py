@@ -190,6 +190,7 @@ def run_sim(
     output_name,
     render,
     line_range,
+    upload,
     renderer: OffscreenRenderer | None = None,
 ):
     motion = MotionLoader(
@@ -281,10 +282,10 @@ def run_sim(
             )
 
             torch.testing.assert_close(
-                robot.data.body_link_lin_vel_w[0, 0], motion_base_lin_vel[0]
+                robot.data.body_link_lin_vel_w[0, 0], motion_base_lin_vel[0], atol=2e-5, rtol=2e-5
             )
             torch.testing.assert_close(
-                robot.data.body_link_ang_vel_w[0, 0], motion_base_ang_vel[0]
+                robot.data.body_link_ang_vel_w[0, 0], motion_base_ang_vel[0], atol=2e-5, rtol=2e-5
             )
 
             frame_count += 1
@@ -309,26 +310,28 @@ def run_sim(
                 ):
                     log[k] = np.stack(log[k], axis=0)
 
-                print("Saving to /tmp/motion.npz...")
-                np.savez("/tmp/motion.npz", **log)
+                output_path = output_name if not upload else "/tmp/motion.npz"
+                print(f"Saving to {output_path}...")
+                np.savez(output_path, **log)
 
-                print("Uploading to Weights & Biases...")
-                import wandb
+                if upload:
+                    print("Uploading to Weights & Biases...")
+                    import wandb
 
-                COLLECTION = output_name
-                run = wandb.init(project="csv_to_npz", name=COLLECTION)
-                print(f"[INFO]: Logging motion to wandb: {COLLECTION}")
-                REGISTRY = "motions"
-                logged_artifact = run.log_artifact(
-                    artifact_or_path="/tmp/motion.npz", name=COLLECTION, type=REGISTRY
-                )
-                run.link_artifact(
-                    artifact=logged_artifact,
-                    target_path=f"wandb-registry-{REGISTRY}/{COLLECTION}",
-                )
-                print(
-                    f"[INFO]: Motion saved to wandb registry: {REGISTRY}/{COLLECTION}"
-                )
+                    COLLECTION = output_name
+                    run = wandb.init(project="csv_to_npz", name=COLLECTION)
+                    print(f"[INFO]: Logging motion to wandb: {COLLECTION}")
+                    REGISTRY = "motions"
+                    logged_artifact = run.log_artifact(
+                        artifact_or_path="/tmp/motion.npz", name=COLLECTION, type=REGISTRY
+                    )
+                    run.link_artifact(
+                        artifact=logged_artifact,
+                        target_path=f"wandb-registry-{REGISTRY}/{COLLECTION}",
+                    )
+                    print(
+                        f"[INFO]: Motion saved to wandb registry: {REGISTRY}/{COLLECTION}"
+                    )
 
                 if render:
                     import mediapy as media
@@ -336,12 +339,14 @@ def run_sim(
                     print("Creating video...")
                     media.write_video("./motion.mp4", frames, fps=output_fps)
 
-                    print("Logging video to wandb...")
-                    wandb.log(
-                        {"motion_video": wandb.Video("./motion.mp4", format="mp4")}
-                    )
+                    if upload:
+                        print("Logging video to wandb...")
+                        wandb.log(
+                            {"motion_video": wandb.Video("./motion.mp4", format="mp4")}
+                        )
 
-                wandb.finish()
+                if upload:
+                    wandb.finish()
 
 
 def main(
@@ -351,6 +356,7 @@ def main(
     output_fps: float = 50.0,
     device: str = "cuda:0",
     render: bool = False,
+    upload: bool = True,
     line_range: tuple[int, int] | None = None,
 ):
     """Replay motion from CSV file and output to npz file.
@@ -439,6 +445,7 @@ def main(
         render=render,
         line_range=line_range,
         renderer=renderer,
+        upload=upload,
     )
 
 

@@ -155,6 +155,8 @@ class MultiMotionCommand(CommandTerm):
                 dtype=torch.long,
                 device=self.device,
             )
+        print(f"self.motion_idx: {self.motion_idx}")
+        print(f"self.motion.num_files: {self.motion.num_files}")
         # Initialize per-environment motion lengths.
         self.motion_length[:] = self.motion.file_lengths[self.motion_idx]
 

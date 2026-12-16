@@ -30,6 +30,30 @@ Upcoming version (not yet released)
 Added
 ^^^^^
 
+- Added a G1 velocity tracking test script that plots commanded and measured
+  body-frame x/y speeds and yaw rates for fixed-speed trials.
+
+- Setup metrics separately report episode and kick returns, contact, goal
+  success, and failure for cached SETUP starts and fresh AMP approach starts.
+
+- Setup training again prints rollout simulation time, wall time, completed
+  episodes, and counts of environments in each control phase.
+
+- Setup start state caching supports ``uniform`` and ``adaptive`` sampling;
+  adaptive sampling is the default and favors states with failures or lower
+  episode returns.
+
+- The G1 setup task now trains through RSL-RL's ``OnPolicyRunner.learn`` and
+  ``PPO`` with a hybrid Gaussian/Bernoulli action distribution.
+
+- Setup training reports PPO losses, episode returns, kick return, contact,
+  goal success, and failure through the RSL-RL console and TensorBoard logger.
+
+- Added optional native and browser viewers to setup policy training.
+
+- Added the G1 AMP-to-kick setup task, hybrid-action PPO training, frozen
+  policy handoffs, and ``setup_train`` / ``setup_play`` scripts.
+
 - Added a G1 flat terrain velocity task with AMP observations, expert motion
   loading, and discriminator rewards through RSL-RL.
 - Added ``GeomCfg``, exposed as the ``geoms`` field on ``EntityCfg``, a spec
@@ -68,6 +92,52 @@ Added
 Changed
 ^^^^^^^
 
+- Soccer stages II and III now include the six regularization rewards from the
+  reference task: action rate, joint limits, non-foot contacts, foot separation,
+  waist action rate, and pelvis uprightness. Stage I keeps its existing rewards.
+
+- Soccer stages II and III randomize the initial ball position with a radial
+  offset in [-0.15, 0.15] m and an angular offset in [-20, 20] degrees. The
+  initial ball height matches its radius.
+
+- Soccer stage I learns kicking reference motions without a ball. Stage II
+  adds real ball interaction and target-conditioned kicking with zero initial
+  ball velocity. Stage III reuses stage II and only enables random ball initial
+  velocities, with x/y components in [-0.3, 0.3] m/s. Observation dimensions are
+  preserved across all three stages for continued training.
+
+- Soccer stages II and III sample target goals, observe their relative positions,
+  and rewards shooting toward ``command.target_destination_pos`` through
+  ``ball_velocity_direction_alignment`` without a ``goal_proximity`` reward.
+  Goal arrival remains a success metric. Both stages use the command's
+  configured goal range without overriding it. The destination is synchronized
+  with the actual goal in environment-local coordinates, including setup handoffs.
+  The ``sideways_kick`` reward retains its original single-contact lateral
+  foot swing behavior and weight of 50.
+
+- Setup now uses the G1 velocity actor exported from the December 10 training
+  run for locomotion approach. Its observation order matches that policy's
+  99-value actor input, and approach phase names now use ``velocity``.
+
+- Setup cache use stays at 50% of eligible resets; the remaining resets
+  start in the AMP approach phase.
+
+- Setup training checkpoints now use the RSL-RL actor/critic and optimizer
+  format. Earlier standalone checkpoints remain playable but cannot resume
+  training with the RSL-RL runner.
+
+- AMP-to-setup handoff accepts a robot that remains within 0.08-0.15 m of the
+  target for five seconds, while still requiring the heading threshold.
+
+- Setup training continuously reuses completed environment slots during a
+  configurable collection window, drains complete trajectories before PPO updates,
+  and caches actual AMP handoff states per environment for training resets.
+  Setup reward contributions now use the ``Episode_Reward/setup/*`` log prefix;
+  cache reuse and online handoff counts are reported with training metrics.
+
+- Setup training now runs frozen AMP and kick actors in batches on the
+  simulation device and reports progress during episode collection.
+
 - Made the soccer goal a fixed-base mocap entity so the visual-only frame does
   not fall under gravity.
 - Tracking command configs now share common fields and can specialize command
@@ -92,6 +162,9 @@ Changed
 
 Fixed
 ^^^^^
+
+- Setup observations now refresh after restoring cached handoffs and advancing
+  kick reference frames, avoiding stale observations from the manager cache.
 
 - Constrained setuptools to versions below 82 so TensorBoard 2.20 can import
   ``pkg_resources`` and start successfully.

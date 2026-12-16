@@ -1,8 +1,10 @@
 """Unitree G1 flat tracking environment configurations."""
 
+import math
+
 import mujoco
 
-from mjlab.asset_zoo.football import get_ball_cfg
+from mjlab.asset_zoo.football import BALL_RADIUS, get_ball_cfg
 from mjlab.entity import EntityCfg
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import dr
@@ -18,7 +20,6 @@ from mjlab.tasks.tracking.config.g1.env_cfgs import (
 from mjlab.tasks.tracking.mdp import (
     MultiMotionCommandCfg,
     MultiMotionSoccerAndGoalCommandCfg,
-    MultiMotionSoccerCommandCfg,
 )
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
@@ -153,11 +154,7 @@ def _add_ball_entities(
         func=mdp.reset_root_state_uniform,
         params={
             "asset_cfg": SceneEntityCfg("ball"),
-            "pose_range": {
-                "x": (-3.0, 3.0),
-                "y": (-3.0, 3.0),
-                "z": (0.0, 0.0),
-            },
+            "pose_range": {},
             "velocity_range": {},
         },
     )
@@ -264,11 +261,51 @@ def _add_ball_rewards(cfg: ManagerBasedRlEnvCfg) -> None:
     )
 
 
-def _add_goal_rewards(cfg: ManagerBasedRlEnvCfg) -> None:
-    cfg.rewards["goal_proximity"] = RewardTermCfg(
-        func=mdp.goal_proximity,
-        weight=5.0,
-        params={"std": 2.0, "ball_name": "ball", "goal_name": "goal"},
+def _add_soccer_regularization(cfg: ManagerBasedRlEnvCfg) -> None:
+    cfg.scene.sensors = (cfg.scene.sensors or ()) + (
+        ContactSensorCfg(
+            name="undesired_contacts",
+            primary=ContactMatch(
+                mode="body",
+                pattern=(
+                    r"^(?!left_ankle_roll_link$)(?!right_ankle_roll_link$)"
+                    r"(?!left_wrist_yaw_link$)(?!right_wrist_yaw_link$).+$"
+                ),
+                entity="robot",
+            ),
+            fields=("force",),
+            reduce="maxforce",
+        ),
+    )
+    foot_cfg = SceneEntityCfg(
+        "robot", body_names=("left_ankle_roll_link", "right_ankle_roll_link")
+    )
+    cfg.rewards["action_rate_l2"].func = mdp.action_rate_l2_clip
+    cfg.rewards["undesired_contacts"] = RewardTermCfg(
+        func=mdp.undesired_contacts,
+        weight=-0.1,
+        params={"sensor_name": "undesired_contacts", "force_threshold": 1.0},
+    )
+    cfg.rewards["foot_distance"] = RewardTermCfg(
+        func=mdp.foot_distance,
+        weight=0.2,
+        params={"foot_cfg": foot_cfg, "threshold": 0.24, "std": 0.5},
+    )
+    cfg.rewards["waist_action_rate_l2"] = RewardTermCfg(
+        func=mdp.waist_action_rate_l2_clip,
+        weight=-0.25,
+        params={
+            "joint_names": (
+                "waist_yaw_joint",
+                "waist_roll_joint",
+                "waist_pitch_joint",
+            )
+        },
+    )
+    cfg.rewards["pelvis_orientation"] = RewardTermCfg(
+        func=mdp.pelvis_orientation,
+        weight=-1.0,
+        params={"pelvis_cfg": SceneEntityCfg("robot", body_names=("pelvis",))},
     )
 
 
@@ -285,6 +322,7 @@ def unitree_g1_flat_soccer_stage_i_tracking_env_cfg(
     has_state_estimation: bool = True,
     play: bool = False,
 ) -> ManagerBasedRlEnvCfg:
+    """Learn kicking reference motions without ball interaction."""
     cfg = unitree_g1_flat_multi_motion_tracking_env_cfg(
         has_state_estimation=has_state_estimation,
         play=play,
@@ -299,13 +337,21 @@ def unitree_g1_flat_soccer_stage_ii_tracking_env_cfg(
     has_state_estimation: bool = True,
     play: bool = False,
 ) -> ManagerBasedRlEnvCfg:
+    """Train target-conditioned shooting with an initially stationary ball."""
     cfg = unitree_g1_flat_multi_motion_tracking_env_cfg(
         has_state_estimation=has_state_estimation,
         play=play,
-        motion_command_cfg_type=MultiMotionSoccerCommandCfg,
+        motion_command_cfg_type=MultiMotionSoccerAndGoalCommandCfg,
     )
-    cfg.commands["motion"].enable_soccer_ball_init_vel = True
-    cfg.commands["motion"].soccer_ball_init_lin_vel_range = {
+    motion_cfg = cfg.commands["motion"]
+    assert isinstance(motion_cfg, MultiMotionSoccerAndGoalCommandCfg)
+    motion_cfg.curve_offset_range = {
+        "radius": (-0.18, 0.18),
+        "arc_angle": math.pi / 9,
+        "height": BALL_RADIUS,
+    }
+    motion_cfg.enable_soccer_ball_init_vel = False
+    motion_cfg.soccer_ball_init_lin_vel_range = {
         "x": (-0.3, 0.3),
         "y": (-0.3, 0.3),
         "z": (0.0, 0.0),
@@ -314,8 +360,12 @@ def unitree_g1_flat_soccer_stage_ii_tracking_env_cfg(
     _add_ball_entities(cfg)
     _add_ball_events(cfg)
     _add_ball_rewards(cfg)
+    _add_soccer_regularization(cfg)
     _add_ball_observations(cfg, has_ball=True)
-    _add_goal_observations(cfg, has_goal=False)
+    _add_goal_entities(cfg)
+    # The command samples the goal; an independent reset event could overwrite it.
+    cfg.events.pop("reset_goal", None)
+    _add_goal_observations(cfg, has_goal=True)
     return cfg
 
 
@@ -323,26 +373,11 @@ def unitree_g1_flat_soccer_stage_iii_tracking_env_cfg(
     has_state_estimation: bool = True,
     play: bool = False,
 ) -> ManagerBasedRlEnvCfg:
-    cfg = unitree_g1_flat_multi_motion_tracking_env_cfg(
-        has_state_estimation=has_state_estimation,
-        play=play,
-        motion_command_cfg_type=MultiMotionSoccerAndGoalCommandCfg,
+    """Continue stage II training with small randomized ball initial velocities."""
+    cfg = unitree_g1_flat_soccer_stage_ii_tracking_env_cfg(
+        has_state_estimation=has_state_estimation, play=play
     )
-    cfg.commands["motion"].enable_soccer_ball_init_vel = True
-    cfg.commands["motion"].soccer_ball_init_lin_vel_range = {
-        "x": (-0.1, 0.1),
-        "y": (0, 0.3),
-        "z": (0.0, 0.0),
-    }
-
-    # Goal offset in the robot frame: forward 5-10 m, lateral -2 to 2 m.
-    cfg.commands["motion"].goal_center_range = ((5, 10), (-3, 3))
-    _add_ball_entities(cfg)
-    _add_ball_events(cfg)
-    _add_ball_rewards(cfg)
-    _add_ball_observations(cfg, has_ball=True)
-
-    _add_goal_entities(cfg)
-    _add_goal_rewards(cfg)
-    _add_goal_observations(cfg, has_goal=True)
+    motion_cfg = cfg.commands["motion"]
+    assert isinstance(motion_cfg, MultiMotionSoccerAndGoalCommandCfg)
+    motion_cfg.enable_soccer_ball_init_vel = True
     return cfg

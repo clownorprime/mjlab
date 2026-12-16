@@ -43,6 +43,7 @@ dependencies = [
   "viser>=1.0.27",
   "mjviser>=0.0.14",
   "mediapy>=1.2.7",
+  "matplotlib>=3.8",
   "numpy",
   "imageio-ffmpeg",
   "tensordict",
@@ -57,6 +58,8 @@ dependencies = [
   "Source" = "https://github.com/mujocolab/mjlab"
 
 [project.scripts]
+setup_train = "mjlab.scripts.setup_train:main"
+setup_play = "mjlab.scripts.setup_play:main"
 train = "mjlab.scripts.train:main"
 play = "mjlab.scripts.play:main"
 demo = "mjlab.scripts.demo:main"

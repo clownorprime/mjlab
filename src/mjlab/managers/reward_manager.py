@@ -61,6 +61,7 @@ class RewardManager(ManagerBase):
         self._term_cfgs: list[RewardTermCfg] = list()
         self._class_term_cfgs: list[RewardTermCfg] = list()
         self._scale_by_dt = scale_by_dt
+        self._last_reward_scale = 1.0
 
         self.cfg = deepcopy(cfg)
         super().__init__(env=env)
@@ -120,6 +121,7 @@ class RewardManager(ManagerBase):
     def compute(self, dt: float) -> torch.Tensor:
         self._reward_buf[:] = 0.0
         scale = dt if self._scale_by_dt else 1.0
+        self._last_reward_scale = scale
         for term_idx, (name, term_cfg) in enumerate(
             zip(self._term_names, self._term_cfgs, strict=False)
         ):
@@ -160,6 +162,17 @@ class RewardManager(ManagerBase):
         for idx, name in enumerate(self._term_names):
             terms.append((name, [self._step_reward[env_idx, idx].cpu().item()]))
         return terms
+
+    def get_step_rewards(self) -> dict[str, torch.Tensor]:
+        """Return weighted contributions from the last compute, including dt scaling.
+
+        Values are new tensors and survive a subsequent reset or compute call.
+        """
+        scale = self._last_reward_scale
+        return {
+            name: self._step_reward[:, index] * scale
+            for index, name in enumerate(self._term_names)
+        }
 
     def get_term_cfg(self, term_name: str) -> RewardTermCfg:
         if term_name not in self._term_names:

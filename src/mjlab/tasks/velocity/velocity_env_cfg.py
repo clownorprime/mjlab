@@ -278,12 +278,12 @@ def make_velocity_env_cfg() -> ManagerBasedRlEnvCfg:
     rewards = {
         "track_linear_velocity": RewardTermCfg(
             func=mdp.track_linear_velocity,
-            weight=2.0,
+            weight=3.0,
             params={"command_name": "twist", "std": math.sqrt(0.25)},
         ),
         "track_angular_velocity": RewardTermCfg(
             func=mdp.track_angular_velocity,
-            weight=2.0,
+            weight=3.0,
             params={"command_name": "twist", "std": math.sqrt(0.5)},
         ),
         "upright": RewardTermCfg(
@@ -408,10 +408,10 @@ def make_velocity_env_cfg() -> ManagerBasedRlEnvCfg:
                     {"step": 0, "lin_vel_x": (-1.0, 1.0), "ang_vel_z": (-0.5, 0.5)},
                     {
                         "step": 5000 * 24,
-                        "lin_vel_x": (-1.3, 1.5),
-                        "ang_vel_z": (-0.7, 0.7),
+                        "lin_vel_x": (-1.0, 1.0),
+                        "ang_vel_z": (-0.5, 0.5),
                     },
-                    {"step": 10000 * 24, "lin_vel_x": (-1.5, 2.0)},
+                    {"step": 10000 * 24, "lin_vel_x": (-1.0, 1.0)},
                 ],
             },
         ),
