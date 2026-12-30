@@ -214,6 +214,22 @@ class SetupVecEnvWrapper(RslRlVecEnvWrapper):
             rewards + self.env.options.kick_return_weight * info["kick_step_reward"]
         )
         done = info["done"]
+        # Keep per-event vectors for unbiased rollout averages; never repeat a
+        # previous handoff's values on steps where that event did not occur.
+        log = {
+            key: value
+            for key, value in extras.get("log", {}).items()
+            if not key.startswith("Handoff/")
+        }
+        for handoff, mask in info["handoff_masks"].items():
+            if mask.any():
+                for name, value in info["handoff_metrics"].items():
+                    log[f"Handoff/{handoff}/{name}"] = value[mask].clone()
+        if done.any():
+            log["Handoff/episode_goal_success_rate"] = (
+                info["goal_success"][done].float().clone()
+            )
+        extras["log"] = log
         if done.any():
             extras.setdefault("log", {}).update(
                 {

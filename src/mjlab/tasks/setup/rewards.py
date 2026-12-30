@@ -15,7 +15,9 @@ class PrepareRewardCfg:
     joint_position: float = 0.1
     joint_velocity: float = 0.05
     anchor: float = 0.1
-    action_rate: float = 0.02
+    # Superseded by executed joint target continuity in env_cfg.py. Retained
+    # for compatibility with saved configs and explicit CLI overrides.
+    action_rate: float = 0.0
     torque: float = 1e-5
     joint_limit: float = 1.0
     time_cost: float = 0.1

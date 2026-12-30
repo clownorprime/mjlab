@@ -44,13 +44,11 @@ def npz_to_csv(
         )
     if body_pos_w.ndim != 3 or body_pos_w.shape[-1] != 3:
         raise ValueError(
-            "body_pos_w must have shape (frames, bodies, 3), "
-            f"got {body_pos_w.shape}."
+            f"body_pos_w must have shape (frames, bodies, 3), got {body_pos_w.shape}."
         )
     if body_quat_w.ndim != 3 or body_quat_w.shape[-1] != 4:
         raise ValueError(
-            "body_quat_w must have shape (frames, bodies, 4), "
-            f"got {body_quat_w.shape}."
+            f"body_quat_w must have shape (frames, bodies, 4), got {body_quat_w.shape}."
         )
 
     num_frames = joint_pos.shape[0]
@@ -69,8 +67,7 @@ def npz_to_csv(
         )
     if not 0 <= root_body_index < num_bodies:
         raise IndexError(
-            f"root_body_index must be in [0, {num_bodies}), "
-            f"got {root_body_index}."
+            f"root_body_index must be in [0, {num_bodies}), got {root_body_index}."
         )
 
     base_pos = body_pos_w[:, root_body_index, :]

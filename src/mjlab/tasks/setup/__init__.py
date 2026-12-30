@@ -4,7 +4,7 @@ from mjlab.tasks.registry import register_mjlab_task
 from mjlab.tasks.setup.env_cfg import setup_env_cfg
 from mjlab.tasks.setup.rl_cfg import unitree_setup_ppo_runner_cfg
 
-TASK_ID = "Mjlab-Setup-Policy-Between-AMP-KICK"
+TASK_ID = "Mjlab-Setup-Policy-Between-WALK-KICK"
 
 register_mjlab_task(
     task_id=TASK_ID,

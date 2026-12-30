@@ -39,9 +39,6 @@ def play(cfg: SetupPlayConfig):
     config_file = Path(cfg.checkpoint).parent / "config.json"
     if config_file.is_file() and cfg.options == SetupOptions():
         options = json.loads(config_file.read_text())["options"]
-        # Older setup runs used the AMP actor field for the same approach slot.
-        # Keep their play configs loadable while using the new velocity default.
-        options.pop("amp_policy", None)
         if "prepare_reward" in options:
             options["prepare_reward"] = PrepareRewardCfg(**options["prepare_reward"])
         cfg.options = SetupOptions(**options)

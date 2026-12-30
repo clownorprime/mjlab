@@ -141,11 +141,35 @@ mjlab Unitree G1 joint 顺序：
 
 ```python
 joint_order_source_indexes = [
-    0, 3, 6, 9, 13, 17,
-    1, 4, 7, 10, 14, 18,
-    2, 5, 8,
-    11, 15, 19, 21, 23, 25, 27,
-    12, 16, 20, 22, 24, 26, 28,
+    0,
+    3,
+    6,
+    9,
+    13,
+    17,
+    1,
+    4,
+    7,
+    10,
+    14,
+    18,
+    2,
+    5,
+    8,
+    11,
+    15,
+    19,
+    21,
+    23,
+    25,
+    27,
+    12,
+    16,
+    20,
+    22,
+    24,
+    26,
+    28,
 ]
 ```
 
@@ -164,11 +188,36 @@ body 顺序由同一套 articulation 顺序推导：`pelvis` 作为 root body �
 
 ```python
 body_order_source_indexes = [
-    0, 1, 4, 7, 10, 14, 18,
-    2, 5, 8, 11, 15, 19,
-    3, 6, 9,
-    12, 16, 20, 22, 24, 26, 28,
-    13, 17, 21, 23, 25, 27, 29,
+    0,
+    1,
+    4,
+    7,
+    10,
+    14,
+    18,
+    2,
+    5,
+    8,
+    11,
+    15,
+    19,
+    3,
+    6,
+    9,
+    12,
+    16,
+    20,
+    22,
+    24,
+    26,
+    28,
+    13,
+    17,
+    21,
+    23,
+    25,
+    27,
+    29,
 ]
 ```
 
@@ -176,9 +225,15 @@ body_order_source_indexes = [
 
 ```python
 converted["body_pos_w"][:, i] = original["body_pos_w"][:, body_order_source_indexes[i]]
-converted["body_quat_w"][:, i] = original["body_quat_w"][:, body_order_source_indexes[i]]
-converted["body_lin_vel_w"][:, i] = original["body_lin_vel_w"][:, body_order_source_indexes[i]]
-converted["body_ang_vel_w"][:, i] = original["body_ang_vel_w"][:, body_order_source_indexes[i]]
+converted["body_quat_w"][:, i] = original["body_quat_w"][
+    :, body_order_source_indexes[i]
+]
+converted["body_lin_vel_w"][:, i] = original["body_lin_vel_w"][
+    :, body_order_source_indexes[i]
+]
+converted["body_ang_vel_w"][:, i] = original["body_ang_vel_w"][
+    :, body_order_source_indexes[i]
+]
 ```
 
 ## 注意事项

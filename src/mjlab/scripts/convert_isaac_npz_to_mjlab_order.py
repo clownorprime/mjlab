@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 
-
 ISAACLAB_JOINT_NAMES = [
     "left_hip_pitch_joint",
     "right_hip_pitch_joint",

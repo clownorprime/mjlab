@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from rsl_rl.runners import OnPolicyRunner
 from tensordict import TensorDict
 from torch import nn
 
+from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.scripts.setup_train import SetupTrainConfig
 from mjlab.tasks.registry import list_tasks, load_rl_cfg
@@ -23,7 +25,13 @@ from mjlab.tasks.setup import TASK_ID
 from mjlab.tasks.setup.buffers import SetupStartStateCache
 from mjlab.tasks.setup.command import KICK, SETUP, VELOCITY, select_motion
 from mjlab.tasks.setup.env import SetupEnv, SetupOptions
-from mjlab.tasks.setup.env_cfg import REPO_ROOT, setup_env_cfg
+from mjlab.tasks.setup.env_cfg import (
+    REPO_ROOT,
+    joint_target_continuity,
+    kick_handoff_matching,
+    setup_env_cfg,
+    walk_kick_reward,
+)
 from mjlab.tasks.setup.policies import FrozenPolicy, SetupActorCritic
 from mjlab.tasks.setup.rl import (
     SetupActorModel,
@@ -188,7 +196,6 @@ def setup_env():
         get_test_device(),
         SetupOptions(
             position_tolerance=100,
-            relaxed_position_tolerance=101,
             heading_tolerance=100,
             approach_timeout=1,
         ),
@@ -199,11 +206,9 @@ def setup_env():
 
 def test_setup_config_uses_velocity_run_actor_observation_layout():
     cfg = setup_env_cfg()
-    expected = (
-        REPO_ROOT
-        / "logs/rsl_rl/g1_velocity/2026-12-10_13-02-22/2026-12-10_13-02-22.onnx"
-    )
+    expected = REPO_ROOT / "pt_file/unitree_g1_velocity_wbc.onnx"
     assert Path(SetupOptions().velocity_policy) == expected
+    assert Path(SetupOptions().kick_policy) == REPO_ROOT / "pt_file/soccer_stage_2.onnx"
     terms = cfg.observations["velocity"].terms
     assert tuple(terms) == (
         "base_lin_vel",
@@ -215,6 +220,127 @@ def test_setup_config_uses_velocity_run_actor_observation_layout():
         "command",
     )
     assert terms["command"].func.__name__ == "approach_velocity"
+
+
+def test_walk_kick_reward_penalizes_joint_and_pelvis_changes():
+    previous = {
+        "joint_pos": torch.zeros(4, 29),
+        "joint_vel": torch.ones(4, 29),
+        "pelvis_pos": torch.zeros(4, 3),
+        "pelvis_vel": torch.ones(4, 3),
+    }
+    data = SimpleNamespace(
+        joint_pos=previous["joint_pos"] + previous["joint_vel"] * 0.02,
+        body_link_pos_w=(previous["pelvis_pos"] + previous["pelvis_vel"] * 0.02)[
+            :, None
+        ],
+    )
+    env = cast(
+        ManagerBasedRlEnv,
+        SimpleNamespace(
+            scene={"robot": SimpleNamespace(data=data, body_names=["pelvis"])},
+            walk_kick_previous_state=previous,
+            walk_kick_smooth_mask=torch.tensor([True, True, True, False]),
+            step_dt=0.02,
+        ),
+    )
+    # Steady motion has zero cost; perturb joints and pelvis independently.
+    data.joint_pos[1] += 0.02
+    data.body_link_pos_w[2, 0, 2] += 0.002
+    data.joint_pos[3] += 1.0
+    torch.testing.assert_close(
+        walk_kick_reward(env), torch.tensor([0.0, 1.0, 1.0, 0.0])
+    )
+    # An environment-origin translation must not change smoothness.
+    previous["pelvis_pos"] += 10.0
+    data.body_link_pos_w += 10.0
+    torch.testing.assert_close(
+        walk_kick_reward(env),
+        torch.tensor([0.0, 1.0, 1.0, 0.0]),
+        atol=1e-3,
+        rtol=1e-3,
+    )
+
+
+def test_setup_smoothness_reaches_ppo_during_setup(setup_env):
+    env = setup_env
+    wrapper = SetupVecEnvWrapper(env, cache_capacity=0)
+    action = torch.zeros(2, 30, device=env.device)
+    wrapper.step(action)  # Walk hands off to setup.
+    _, reward, _, extras = wrapper.step(action)
+    terms = extras["setup"]["reward_terms"]
+    smooth = terms["setup/walk_kick_smooth"]
+    assert (smooth < 0).all()
+    assert "kick/walk_kick_smooth" not in terms
+    torch.testing.assert_close(reward, torch.stack(list(terms.values())).sum(0))
+
+
+def test_handoff_matching_is_a_discrete_normalized_cost():
+    env = cast(
+        ManagerBasedRlEnv,
+        SimpleNamespace(
+            kick_handoff_errors={
+                name: torch.tensor([std**2, 0.0])
+                for name, std in (
+                    ("joint_pos", 0.5),
+                    ("joint_vel", 2.0),
+                    ("pelvis_height", 0.1),
+                    ("pelvis_orientation", 0.4),
+                    ("pelvis_lin_vel", 0.5),
+                    ("pelvis_ang_vel", 1.0),
+                )
+            },
+            step_dt=0.02,
+            cfg=SimpleNamespace(scale_rewards_by_dt=True),
+            setup_target_delta_normalized=torch.ones(2, 29),
+            walk_kick_smooth_mask=torch.tensor([True, False]),
+        ),
+    )
+    torch.testing.assert_close(
+        kick_handoff_matching(env) * env.step_dt, torch.tensor([6.0, 0.0])
+    )
+    env.cfg.scale_rewards_by_dt = False
+    torch.testing.assert_close(kick_handoff_matching(env), torch.tensor([6.0, 0.0]))
+    torch.testing.assert_close(joint_target_continuity(env), torch.tensor([1.0, 0.0]))
+
+
+def test_handoff_rewards_use_pre_switch_state_and_log_events(setup_env):
+    env = setup_env
+    wrapper = SetupVecEnvWrapper(env, cache_capacity=0)
+    action = torch.zeros(2, 30, device=env.device)
+    wrapper.step(action)
+    # First SETUP step: compare against WALK's actual last executed command.
+    previous_action = env.action_manager.action.clone()
+    action[:, :29] = 100  # Forces clamping at the joint limits.
+    expected_delta = env.safe_actions(action[:, :29]) - previous_action
+    _, _, _, extras = wrapper.step(action)
+    torch.testing.assert_close(env.setup_target_delta_normalized, expected_delta)
+    assert "Handoff/walk_to_setup/target_jump_rms_rad" in extras["log"]
+    assert (extras["setup"]["reward_terms"]["setup/kick_handoff_matching"] == 0).all()
+    expected_q_error = (
+        (env.scene["robot"].data.joint_pos - env.motion.joint_pos)
+        .square()
+        .mean(-1)
+        .clone()
+    )
+    action[:, 29] = 1
+    env.options.kick_return_weight = 2.0
+    _, reward, _, extras = wrapper.step(action)
+    torch.testing.assert_close(env.kick_handoff_errors["joint_pos"], expected_q_error)
+    assert "Handoff/walk_to_setup/target_jump_rms_rad" not in extras["log"]
+    assert "Handoff/setup_to_kick/joint_acc_rms_rad_s2" in extras["log"]
+    info = extras["setup"]
+    expected = 2 * info["kick_step_reward"]
+    expected -= info["failure"].float() * env.options.failure_penalty
+    for name in (
+        "walk_kick_smooth",
+        "joint_target_continuity",
+        "kick_handoff_matching",
+    ):
+        expected += info["reward_terms"][f"setup/{name}"]
+    torch.testing.assert_close(reward, expected)
+    _, _, _, extras = wrapper.step(action)
+    assert "Handoff/setup_to_kick/joint_acc_rms_rad_s2" not in extras["log"]
 
 
 def test_handoffs_keep_physics_state_and_kick_starts_at_frame_zero(setup_env):
@@ -258,13 +384,11 @@ def test_handoffs_keep_physics_state_and_kick_starts_at_frame_zero(setup_env):
     torch.testing.assert_close(env.obs_buf["actor"][:, :58], env.motion.command)
 
 
-def test_velocity_approach_requires_continuous_position_dwell_and_valid_heading(
+def test_velocity_approach_requires_position_tolerance_and_valid_heading(
     setup_env,
 ):
     env = setup_env
     env.options.position_tolerance = 0.08
-    env.options.relaxed_position_tolerance = 0.15
-    env.options.position_dwell_time = 3 * env.step_dt
     env.options.heading_tolerance = 0.08
     env.reset()
     distance = torch.tensor([[0.10, 0.0, 0.0], [0.16, 0.0, 0.0]], device=env.device)
@@ -273,15 +397,12 @@ def test_velocity_approach_requires_continuous_position_dwell_and_valid_heading(
         patch("mjlab.tasks.setup.env.quat_apply_inverse", return_value=distance),
         patch("mjlab.tasks.setup.env.wrap", return_value=heading),
     ):
-        for _ in range(2):
+        for _ in range(10):
             _, reached = env.approach_command()
             assert not reached.any()
-        _, reached = env.approach_command()
-        assert reached.tolist() == [True, False]
         distance[0, 0] = 0.16
         _, reached = env.approach_command()
         assert not reached.any()
-        assert env.motion.approach_band_steps.tolist() == [0, 0]
         distance[0, 0] = 0.07
         heading[0] = 0.1
         _, reached = env.approach_command()
@@ -289,9 +410,41 @@ def test_velocity_approach_requires_continuous_position_dwell_and_valid_heading(
         heading[0] = 0
         _, reached = env.approach_command()
         assert reached.tolist() == [True, False]
-    env.motion.approach_band_steps[:] = 8
-    env.reset(env_ids=torch.tensor([0], device=env.device))
-    assert env.motion.approach_band_steps.tolist() == [0, 8]
+
+
+def test_velocity_actor_receives_current_pi_command_and_stops_at_target(setup_env):
+    env = setup_env
+    env.reset()
+    env.options.position_tolerance = 0.05
+    env.options.heading_tolerance = 0.05
+    env.obs_buf["velocity"][:, -3:] = -0.123
+    cached_obs = env.obs_buf["velocity"].clone()
+    delta = torch.tensor([[0.01, 0.0, 0.0]] * 2, device=env.device)
+    heading = torch.tensor([0.06, 0.0], device=env.device)
+    with (
+        patch("mjlab.tasks.setup.env.quat_apply_inverse", return_value=delta),
+        patch("mjlab.tasks.setup.env.wrap", return_value=heading),
+        patch.object(env, "approach_command", wraps=env.approach_command) as approach,
+        patch.object(
+            type(env.velocity),
+            "__call__",
+            return_value=torch.zeros(2, 29, device=env.device),
+        ) as velocity,
+    ):
+        env._execute_phase_actions(
+            torch.zeros(2, 30, device=env.device),
+            torch.zeros(2, dtype=torch.bool, device=env.device),
+        )
+    approach.assert_called_once()
+    velocity.assert_called_once()
+    actual = velocity.call_args.args[0]
+    torch.testing.assert_close(actual[:, :-3], cached_obs[:, :-3])
+    # The first command includes this step's integral update (0.01 * 0.02).
+    torch.testing.assert_close(
+        actual[:, -3:],
+        torch.tensor([[0.1001, 0.0, 0.3], [0.0, 0.0, 0.0]], device=env.device),
+    )
+    torch.testing.assert_close(env.obs_buf["velocity"], cached_obs)
 
 
 def test_native_runner_uses_upstream_learn_and_ppo(setup_env, tmp_path, capsys):
@@ -342,9 +495,21 @@ def test_native_wrapper_forwards_kick_reward(setup_env):
     obs, rewards, _, extras = env.step(action)
     info = extras["setup"]
     expected = setup_env.options.kick_return_weight * info["kick_step_reward"]
+    for name in (
+        "walk_kick_smooth",
+        "joint_target_continuity",
+        "kick_handoff_matching",
+    ):
+        expected += info["reward_terms"][f"setup/{name}"]
     expected -= info["failure"].float() * setup_env.options.failure_penalty
     torch.testing.assert_close(rewards, expected)
     assert (obs["setup_active"] == 0).all()
+    assert (info["reward_terms"]["setup/walk_kick_smooth"] < 0).all()
+    # Later frozen kick steps must not receive the setup smoothness penalty.
+    _, _, _, extras = env.step(action)
+    assert (extras["setup"]["reward_terms"]["setup/walk_kick_smooth"] == 0).all()
+    for name in ("joint_target_continuity", "kick_handoff_matching"):
+        assert (extras["setup"]["reward_terms"][f"setup/{name}"] == 0).all()
 
 
 def test_cached_setup_start_restores_live_state_on_episode_reset(setup_env):
@@ -436,18 +601,13 @@ def test_setup_failure_updates_the_state_that_started_the_episode(setup_env):
 
 
 @pytest.mark.parametrize(
-    "name,obs_dim", [("velocity", 99), ("soccer_standard_stage_3", 170)]
+    "name,obs_dim", [("unitree_g1_velocity_wbc", 99), ("soccer_stage_2", 170)]
 )
 @pytest.mark.parametrize("device", ["cpu", "cuda:0"])
 def test_frozen_batched_actor_matches_original_onnx(name, obs_dim, device):
     if device.startswith("cuda") and not torch.cuda.is_available():
         pytest.skip("CUDA is unavailable")
-    path = (
-        REPO_ROOT
-        / "logs/rsl_rl/g1_velocity/2026-12-10_13-02-22/2026-12-10_13-02-22.onnx"
-        if name == "velocity"
-        else REPO_ROOT / "pt_file" / f"{name}.onnx"
-    )
+    path = REPO_ROOT / "pt_file" / f"{name}.onnx"
     policy = FrozenPolicy(path, obs_dim, device)
     options = ort.SessionOptions()  # ty: ignore[possibly-missing-attribute]
     options.intra_op_num_threads = 1

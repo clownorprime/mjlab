@@ -17,6 +17,7 @@ from mjlab.sim.sim import Simulation, SimulationCfg
 from mjlab.tasks.tracking.config.g1.env_cfgs import unitree_g1_flat_tracking_env_cfg
 from mjlab.viewer.offscreen_renderer import OffscreenRenderer
 from mjlab.viewer.viewer_config import ViewerConfig
+
 torch.set_printoptions(precision=3)
 
 _REQUIRED_KEYS = (
@@ -186,9 +187,8 @@ class MotionNpzLoader:
 def _motion_to_mjlab_joint_indexes(
     motion: MotionNpzLoader, device: torch.device | str
 ) -> tuple[torch.Tensor, str]:
-    if (
-        motion.joint_order == _MJLAB_JOINT_ORDER
-        or motion.joint_names == tuple(_JOINT_NAMES)
+    if motion.joint_order == _MJLAB_JOINT_ORDER or motion.joint_names == tuple(
+        _JOINT_NAMES
     ):
         return torch.arange(len(_JOINT_NAMES), dtype=torch.long, device=device), "mjlab"
 

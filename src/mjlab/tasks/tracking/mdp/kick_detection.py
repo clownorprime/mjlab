@@ -137,16 +137,12 @@ class KickContactTracker:
         self, env_ids: torch.Tensor, reward_values: torch.Tensor
     ) -> None:
         """Freeze proximity rewards at the kick-contact moment."""
-        frozen = self._get_or_init_float_tensor(
-            "frozen_proximity_reward", default=0.0
-        )
+        frozen = self._get_or_init_float_tensor("frozen_proximity_reward", default=0.0)
         frozen[env_ids] = reward_values.to(device=self._device, dtype=torch.float32)
 
     def get_frozen_proximity_reward(self) -> torch.Tensor:
         """Return the frozen proximity reward for every environment."""
-        return self._get_or_init_float_tensor(
-            "frozen_proximity_reward", default=0.0
-        )
+        return self._get_or_init_float_tensor("frozen_proximity_reward", default=0.0)
 
     def resolve_contact_foot(
         self,
@@ -166,9 +162,7 @@ class KickContactTracker:
         foot_pos = robot.data.body_link_pos_w[env_ids][:, body_indices]
         ball_pos = self._get_ball_position(command, env_ids)
 
-        distances = torch.linalg.norm(
-            foot_pos - ball_pos.unsqueeze(1), dim=-1
-        )
+        distances = torch.linalg.norm(foot_pos - ball_pos.unsqueeze(1), dim=-1)
         closest_idx = torch.argmin(distances, dim=-1)
 
         selected_body_indices = body_indices[closest_idx]
@@ -180,13 +174,11 @@ class KickContactTracker:
                 (env_ids.numel(),), -1, dtype=torch.int8, device=self._device
             )
         else:
-            expected = kick_leg[env_ids].to(
-                device=self._device, dtype=torch.int8
-            ).clamp(min=0)
+            expected = (
+                kick_leg[env_ids].to(device=self._device, dtype=torch.int8).clamp(min=0)
+            )
 
-        return ContactFootInfo(
-            env_ids, selected_body_indices, hit_sides, expected
-        )
+        return ContactFootInfo(env_ids, selected_body_indices, hit_sides, expected)
 
     def reset(self, env_ids: torch.Tensor | None = None) -> None:
         """Reset tracker state explicitly when the owning command is reset."""
@@ -233,9 +225,7 @@ class KickContactTracker:
         if resample_flags is None or resample_flags.shape[0] != self._num_envs:
             return
 
-        resample_flags = resample_flags.to(
-            device=self._device, dtype=torch.bool
-        )
+        resample_flags = resample_flags.to(device=self._device, dtype=torch.bool)
         if not torch.any(resample_flags):
             return
 
@@ -327,9 +317,7 @@ class KickContactTracker:
             return None
         return sensor if isinstance(sensor, ContactSensor) else None
 
-    def _get_or_init_bool_tensor(
-        self, suffix: str, default: bool
-    ) -> torch.Tensor:
+    def _get_or_init_bool_tensor(self, suffix: str, default: bool) -> torch.Tensor:
         name = self._tensor_name(suffix)
         tensor = getattr(self._env, name, None)
         if tensor is None or tensor.shape[0] != self._num_envs:
@@ -344,9 +332,7 @@ class KickContactTracker:
         setattr(self._env, name, tensor)
         return tensor
 
-    def _get_or_init_float_tensor(
-        self, suffix: str, default: float
-    ) -> torch.Tensor:
+    def _get_or_init_float_tensor(self, suffix: str, default: float) -> torch.Tensor:
         name = self._tensor_name(suffix)
         tensor = getattr(self._env, name, None)
         if tensor is None or tensor.shape[0] != self._num_envs:
@@ -385,17 +371,11 @@ class KickContactTracker:
         )
 
         robot = self._env.scene[foot_cfg.name]
-        body_ids, resolved_names = robot.find_bodies(
-            body_names, preserve_order=True
-        )
-        body_indices = torch.as_tensor(
-            body_ids, dtype=torch.long, device=self._device
-        )
+        body_ids, resolved_names = robot.find_bodies(body_names, preserve_order=True)
+        body_indices = torch.as_tensor(body_ids, dtype=torch.long, device=self._device)
         sides = torch.tensor(
             [
-                0 if "left" in name.lower()
-                else 1 if "right" in name.lower()
-                else -1
+                0 if "left" in name.lower() else 1 if "right" in name.lower() else -1
                 for name in resolved_names
             ],
             dtype=torch.int8,
@@ -410,9 +390,7 @@ class KickContactTracker:
         return self._foot_cache
 
     def _empty_event(self) -> KickContactEvent:
-        empty_mask = torch.zeros(
-            self._num_envs, dtype=torch.bool, device=self._device
-        )
+        empty_mask = torch.zeros(self._num_envs, dtype=torch.bool, device=self._device)
         zero_force = torch.zeros(
             self._num_envs, dtype=torch.float32, device=self._device
         )

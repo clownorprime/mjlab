@@ -5,6 +5,35 @@ Changelog
 Upcoming version (not yet released)
 -----------------------------------
 
+Fixed
+^^^^^
+
+- Setup approach now passes the current PI velocity command directly to the
+  frozen walking policy, including the latest integral update and target stop.
+
+Changed
+^^^^^^^
+
+- Setup WALK now defaults to ``pt_file/unitree_g1_velocity_wbc.onnx`` with
+  its matching YAML descriptor.
+
+- WALK-to-SETUP approach now requires the position tolerance directly; removed
+  the relaxed distance band and dwell timer while retaining heading tolerance.
+
+Added
+^^^^^
+
+- Added executed joint target continuity and pre-switch kick state matching
+  penalties to the WALK-to-KICK setup task, with per-handoff target jump and
+  acceleration logs and an episode goal success rate.
+
+- Added joint and pelvis position smoothness rewards for the WALK-to-KICK
+  setup policy, including the first frozen kick step. Default frozen policies
+  now use ``pt_file/velocity.onnx`` and ``pt_file/soccer_stage_2.onnx``.
+
+- Added two-stage Unitree G1 getting-up tasks, ``Mjlab-GettingUp-Stage-I`` and
+  ``Mjlab-GettingUp-Stage-II``, with 23-DoF observations and H UMAN UP rewards.
+
 .. admonition:: Breaking API changes
    :class: attention
 

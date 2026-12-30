@@ -114,8 +114,7 @@ def main() -> None:
             print("Opened the video with the desktop default player.")
         else:
             print(
-                "No desktop opener was found; open the video manually at "
-                f"{args.output}"
+                f"No desktop opener was found; open the video manually at {args.output}"
             )
 
 

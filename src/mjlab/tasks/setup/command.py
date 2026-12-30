@@ -67,9 +67,6 @@ class SetupCommand(MotionSoccerAndGoalCommand):
         self.setup_cfg = cfg
         self.phase = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self.elapsed = torch.zeros(self.num_envs, device=self.device)
-        self.approach_band_steps = torch.zeros(
-            self.num_envs, dtype=torch.long, device=self.device
-        )
         self.integral = torch.zeros(self.num_envs, 2, device=self.device)
         self.rotation = torch.zeros(self.num_envs, 4, device=self.device)
         self.rotation[:, 0] = 1
@@ -180,7 +177,6 @@ class SetupCommand(MotionSoccerAndGoalCommand):
         )
         self.phase[env_ids] = VELOCITY
         self.elapsed[env_ids] = 0
-        self.approach_band_steps[env_ids] = 0
         self.integral[env_ids] = 0
         self.initial_target_point_pos[env_ids] = ball[:, :3] - origins
         self.score_goal_success[env_ids] = 0

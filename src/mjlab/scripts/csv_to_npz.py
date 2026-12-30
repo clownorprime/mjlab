@@ -282,10 +282,16 @@ def run_sim(
             )
 
             torch.testing.assert_close(
-                robot.data.body_link_lin_vel_w[0, 0], motion_base_lin_vel[0], atol=2e-5, rtol=2e-5
+                robot.data.body_link_lin_vel_w[0, 0],
+                motion_base_lin_vel[0],
+                atol=2e-5,
+                rtol=2e-5,
             )
             torch.testing.assert_close(
-                robot.data.body_link_ang_vel_w[0, 0], motion_base_ang_vel[0], atol=2e-5, rtol=2e-5
+                robot.data.body_link_ang_vel_w[0, 0],
+                motion_base_ang_vel[0],
+                atol=2e-5,
+                rtol=2e-5,
             )
 
             frame_count += 1
@@ -323,7 +329,9 @@ def run_sim(
                     print(f"[INFO]: Logging motion to wandb: {COLLECTION}")
                     REGISTRY = "motions"
                     logged_artifact = run.log_artifact(
-                        artifact_or_path="/tmp/motion.npz", name=COLLECTION, type=REGISTRY
+                        artifact_or_path="/tmp/motion.npz",
+                        name=COLLECTION,
+                        type=REGISTRY,
                     )
                     run.link_artifact(
                         artifact=logged_artifact,
